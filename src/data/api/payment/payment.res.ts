@@ -7,6 +7,6 @@ export type PaymentIntent = {
   amount: number;
   status: string;
   checkoutUrl: string;
-  mode: "SANDBOX";
+  mode: "SANDBOX" | "MOMO_SANDBOX";
   expiresAt: number;
 };

@@ -138,8 +138,16 @@ export function CheckoutScreen(){
       setSessionExpiry(intent.expiresAt);
       const origin = new URL(API_BASE_URL).origin;
       const sandbox = new URL(intent.checkoutUrl, origin);
-      if (intent.mode !== "SANDBOX" || sandbox.origin !== origin ||
-        !sandbox.pathname.startsWith("/api/v1/payments/sandbox/")) {
+      const isLocalSandbox =
+        intent.mode === "SANDBOX" &&
+        sandbox.origin === origin &&
+        sandbox.pathname.startsWith("/api/v1/payments/sandbox/");
+      const isMomoSandbox =
+        provider === "MOMO" &&
+        intent.provider === "MOMO" &&
+        intent.mode === "MOMO_SANDBOX" &&
+        sandbox.origin === "https://test-payment.momo.vn";
+      if (!isLocalSandbox && !isMomoSandbox) {
         toast.error("Phiên thanh toán không đúng địa chỉ sandbox.");
         return;
       }
