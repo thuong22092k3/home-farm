@@ -9,3 +9,9 @@ export const getNotificationsAPI = (params?: Partial<BasePaginationRequest<Notif
 
 export const readNotificationAPI = (id: string): Promise<Notification> =>
   apiClient.patch(`${ENDPOINTS.NOTIFICATIONS.BASE}/${id}/read`);
+
+export const readAllNotificationsAPI = (): Promise<{ updatedCount: number; readAt: string }> =>
+  apiClient.patch(`${ENDPOINTS.NOTIFICATIONS.BASE}/read-all`);
+
+export const getUnreadNotificationCountAPI = () =>
+  apiClient.get<{ count: number }>(ENDPOINTS.NOTIFICATIONS.BASE + "/unread-count");

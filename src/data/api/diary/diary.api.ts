@@ -3,4 +3,4 @@ import { ENDPOINTS } from "@/lib/constants/endpoints.constant";
 import type { PlotTimeline } from "./diary.res";
 
 export const getPlotTimelineAPI = (plotId: string): Promise<PlotTimeline> =>
-  apiClient.get(`${ENDPOINTS.PLOTS.BASE}/${plotId}/timeline`);
+  apiClient.get(`${ENDPOINTS.PLOTS.BASE}/${encodeURIComponent(plotId)}/timeline`);

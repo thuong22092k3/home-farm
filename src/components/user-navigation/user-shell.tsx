@@ -18,6 +18,7 @@ export function UserShell({ children }: { children: ReactNode }) {
     userDrawerItems.some((item) =>
       !item.href.startsWith("/trees/") &&
       (item.href === pathname ||
+        (item.href === "/orders" && pathname.startsWith("/orders/")) ||
         (item.href.startsWith("/products/") && pathname.startsWith("/products/"))),
     );
 

@@ -11,6 +11,8 @@ export type Order = ApiEntity & {
   total: number;
   status: string;
   paymentExpiresAt?: number;
+  paymentMethod?: string;
   paymentStatus?: string;
+  handedOverAt?: string;
   harvestDate: string;
 };

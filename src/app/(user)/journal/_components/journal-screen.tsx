@@ -1,5 +1,119 @@
 "use client";
-import { Heart, MessageCircle, Sparkles } from "lucide-react";
-import { Title } from "@/components/user-navigation/shared-ui";
 
-export function JournalScreen(){return <div className="vn-journal"><section><Title eyebrow="CÂY A12 · NGÀY 42" title="Nhật ký sinh trưởng" sub="Mọi cập nhật được ghi nhận theo thời gian."/><article className="vn-log"><header>👨🏽‍🌾 <span><b>Chú Bảy đã cập nhật</b><small>Hôm nay · 07:30</small></span><em>GIAI ĐOẠN RA HOA</em></header><div>🌳<span>🌼　🌼　🌼</span></div><h3>Đợt hoa đầu đã nở đều</h3><p>Tán cây khỏe, hoa nở đều. Đã bổ sung phân vi sinh đúng định lượng VietGAP.</p><footer><button><Heart/>28</button><button><MessageCircle/>6 bình luận</button></footer></article><article className="vn-log mini"><header>💧 <span><b>Tưới nhỏ giọt tự động</b><small>07.11 · 16:20</small></span></header><p>Độ ẩm đất tăng từ 54% lên 68%.</p></article></section><aside className="vn-iot-side"><Title eyebrow="DỮ LIỆU 24 GIỜ" title="Sức khỏe khu vườn"/><div className="vn-chart"><b>68%</b><span>Độ ẩm đất</span><i/></div><div className="vn-ai"><Sparkles/><span><b>AI phân tích hình ảnh</b><small>Tán lá bình thường. Không phát hiện nấm hoặc sâu bệnh.</small></span></div></aside></div>}
+import { LoadingContent } from "@/components/loading-content";
+
+import Link from "next/link";
+import { useQueries } from "@tanstack/react-query";
+import { BookOpen, Droplets, ImageOff, Thermometer } from "lucide-react";
+import { useEffect, useState } from "react";
+import { getPlotTimelineAPI } from "@/data/api/diary/diary.api";
+import { diaryQueryKeys } from "@/data/api/diary/diary.hooks";
+import { useOrdersQuery } from "@/data/api/order/order.hooks";
+import { useAuthStore } from "@/stores/auth-store";
+
+const activeStatuses = new Set(["CONFIRMED", "GROWING", "READY_TO_HARVEST", "HARVESTED", "FULFILLING", "SHIPPING", "COMPLETED"]);
+const activityNames: Record<string, string> = {
+  WATERING: "Tưới nước", PLANTING: "Gieo trồng", FERTILIZING: "Bón phân",
+  PEST_CHECK: "Kiểm tra sâu bệnh", OTHER: "Hoạt động chăm sóc",
+};
+const formatDate = new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" });
+
+function displayDate(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Chưa có thời gian" : formatDate.format(date);
+}
+
+function JournalImage({ url }: { url: string }) {
+  const [failed, setFailed] = useState(false);
+  return failed ? (
+    <p className="flex items-center gap-2 rounded-lg bg-[#edf2e7] p-3 text-sm text-[#536a5d]">
+      <ImageOff className="size-4" aria-hidden="true" />Ảnh hiện không tải được.
+    </p>
+  ) : (
+    // eslint-disable-next-line @next/next/no-img-element -- Private S3 images may use a signed redirect.
+    <img className="max-h-96 max-w-full rounded-md object-contain"
+      src={url} alt="Ảnh hoạt động chăm sóc" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+  );
+}
+
+export function JournalScreen({ initialPlotId, diaryId }: { initialPlotId?: string; diaryId?: string }) {
+  const userId = useAuthStore((state) => state.user?.userId);
+  const orders = useOrdersQuery(typeof userId === "string" ? userId : undefined);
+  const plotIds = [...new Set(orders.data?.data.filter((order) => activeStatuses.has(order.status) && order.plotId).map((order) => order.plotId))];
+  const [selected, setSelected] = useState<string>();
+  const selectedId = selected ?? initialPlotId;
+  const plotId = selectedId && plotIds.includes(selectedId) ? selectedId : plotIds[0];
+  const timelines = useQueries({
+    queries: plotIds.map((id) => ({
+      queryKey: [...diaryQueryKeys.timeline(id), userId],
+      queryFn: () => getPlotTimelineAPI(id),
+      refetchInterval: id === plotId ? 10_000 : false as const,
+    })),
+  });
+  const timeline = timelines[plotIds.indexOf(plotId)];
+  const data = timeline?.data;
+  const plotName = data?.plot.cropType;
+  const entries = [...(data?.diaries ?? [])].sort((a, b) =>
+    (b.occurredAt ?? b.createdAt).localeCompare(a.occurredAt ?? a.createdAt));
+  const focusedId = entries.some((entry) => entry.id === diaryId) ? diaryId : undefined;
+  useEffect(() => {
+    if (focusedId) document.getElementById("diary-" + focusedId)?.scrollIntoView({ block: "nearest" });
+  }, [focusedId]);
+  const reading = [...(data?.iotReadings ?? [])].sort((a, b) =>
+    (b.measuredAt ?? b.createdAt).localeCompare(a.measuredAt ?? a.createdAt))[0];
+
+  return (
+    <section className="pt-6 sm:pt-9">
+      <h1 className="text-3xl font-black tracking-tight sm:text-5xl">Nhật ký sinh trưởng</h1>
+      <p className="mb-5 mt-3 text-sm text-[#536a5d] sm:text-base">Xem hoạt động chăm sóc và số đo cảm biến cho lô bạn đã nhận nuôi.</p>
+      {typeof userId !== "string" ? <p><Link href="/login" className="underline">Đăng nhập</Link> để xem nhật ký.</p> :
+        orders.isPending ? <LoadingContent label="Đang tải lô đã nhận nuôi…" /> :
+        orders.isError ? <p role="alert">Không tải được danh sách lô. <button type="button" className="underline" onClick={() => orders.refetch()}>Thử lại</button></p> :
+        !plotId ? <p className="rounded-lg bg-white p-5">Nhật ký sẽ xuất hiện sau khi nhà vườn xác nhận đơn nhận nuôi.</p> :
+        <>
+          <label className="my-5 flex flex-wrap items-center gap-3 text-sm font-bold">
+            Lô đang theo dõi
+            <select value={plotId} onChange={(event) => setSelected(event.target.value)} className="rounded-lg border border-[#dbe3d5] bg-white py-2.5 ps-3 pe-10 font-normal">
+              {plotIds.map((id, index) => <option key={id} value={id}>{timelines[index]?.data?.plot.cropType ?? "Lô trồng"} · {id.slice(0, 8)}</option>)}
+            </select>
+          </label>
+          {timeline?.isPending && <LoadingContent label="Đang tải nhật ký…" />}
+          {timeline?.isError && <p role="alert">Không tải được nhật ký. <button type="button" className="underline" onClick={() => timeline.refetch()}>Thử lại</button></p>}
+          {data && <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_15rem]">
+            <div className="space-y-4">
+              {entries.length ? entries.map((entry) => {
+                const focused = diaryId === entry.id;
+                const photos = [...new Set((entry.mediaUrls ?? []).filter((url) => typeof url === "string" && /^https?:\/\//i.test(url) && URL.canParse(url)))];
+                return (
+                  <article className={"scroll-mt-24 space-y-3 rounded-lg border bg-white p-5 " + (focused ? "border-[#428368] ring-1 ring-[#428368]" : "border-[#dbe3d5]")} key={entry.id} id={"diary-" + entry.id}>
+                    <div className="flex items-start gap-3">
+                      <BookOpen aria-hidden="true" className="mt-1 size-5 shrink-0 text-[#28654c]" />
+                      <div><h2 className="font-bold">{entry.title || activityNames[entry.activityType] || "Cập nhật từ nhà vườn"}</h2><p className="text-sm text-[#536a5d]">{plotName} · {displayDate(entry.occurredAt ?? entry.createdAt)}</p></div>
+                    </div>
+                    {entry.description && <p className="whitespace-pre-wrap break-words leading-relaxed">{entry.description}</p>}
+                    {photos.map((url) => {
+                const attachment = new URL(url);
+                const file = attachment.pathname === "/api/journal-media" && attachment.searchParams.get("image")?.endsWith(".bin");
+                return file ? (
+                  <a key={url} href={url} className="block break-all text-sm font-semibold text-[#28654c] underline">
+                    Tải tệp {attachment.searchParams.get("filename") || "đính kèm"}
+                  </a>
+                ) : <JournalImage key={url} url={url} />;
+              })}
+                  </article>
+                );
+              }) : <p className="rounded-lg bg-white p-5">Nhà vườn chưa đăng nhật ký cho lô này.</p>}
+            </div>
+            <aside className="rounded-lg bg-[#153f30] p-5 text-white">
+              <h2 className="font-bold">Số đo mới nhất</h2>
+              {reading ? <div className="mt-3 space-y-2 text-sm">
+                {Number.isFinite(reading.soilMoisture) && <p className="flex items-center gap-2"><Droplets className="size-4" aria-hidden="true" />Độ ẩm đất {reading.soilMoisture}%</p>}
+                {Number.isFinite(reading.temperature) && <p className="flex items-center gap-2"><Thermometer className="size-4" aria-hidden="true" />Nhiệt độ {reading.temperature}°C</p>}
+                <p className="text-white/75">{displayDate(reading.measuredAt ?? reading.createdAt)}</p>
+              </div> : <p className="mt-3 text-sm text-white/75">Chưa có số đo cho lô này.</p>}
+            </aside>
+          </div>}
+        </>}
+    </section>
+  );
+}

@@ -3,6 +3,7 @@ import type { ApiEntity } from "../types/base.type";
 import type { Plot } from "../plot/plot.res";
 
 export type Farm = ApiEntity & {
+  imageUrl?: string;
   name: string;
   region: string;
   certifications: string[];

@@ -1,4 +1,6 @@
 "use client";
+
+import { LoadingContent } from "@/components/loading-content";
 import { Title } from "@/components/user-navigation/shared-ui";
 import { useLivestreamsQuery } from "@/data/api/livestream/livestream.hooks";
 
@@ -6,7 +8,7 @@ export function LiveScreen() {
   const streams = useLivestreamsQuery();
   return <section className="vn-section">
     <Title eyebrow="TỪ NHÀ VƯỜN" title="Livestream" />
-    {streams.isPending && <p>Đang tải lịch phát…</p>}
+    {streams.isPending && <LoadingContent label="Đang tải lịch phát…" />}
     {streams.isError && <p>Không tải được lịch phát.</p>}
     {streams.data?.data?.length === 0 && <p>Chưa có buổi phát nào.</p>}
     {streams.data?.data?.map((stream) => <article key={stream.id} className="my-4 border-b pb-4">

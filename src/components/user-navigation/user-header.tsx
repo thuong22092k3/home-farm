@@ -7,7 +7,13 @@ import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { Logo } from "./shared-ui";
 import { userHeaderLinks } from "@/config/user-navigation";
 
+import { useUnreadNotificationCountQuery } from "@/data/api/notification/notification.hooks";
+import { useAuthStore } from "@/stores/auth-store";
+
 export function UserHeader() {
+  const userId = useAuthStore((state) => state.user?.userId);
+  const notifications = useUnreadNotificationCountQuery(typeof userId === "string" ? userId : undefined);
+  const unread = notifications.data?.count ?? 0;
   const pathname = usePathname();
   const reduceMotion = useReducedMotion();
   const activeHref = pathname.startsWith("/trees/")
@@ -42,7 +48,7 @@ export function UserHeader() {
         </LayoutGroup>
       </nav>
       <div>
-        <Link href="/notifications"><Bell /><i>3</i></Link>
+        <Link href="/notifications" aria-label={unread ? "Thông báo chưa đọc" : "Thông báo"}><Bell />{unread > 0 && <i aria-hidden="true">{unread}</i>}</Link>
         <Link href="/products/mat-ong-hoa-ca-phe" aria-label="Giỏ hàng"><ShoppingBag /><i>2</i></Link>
         <Link className="vn-avatar" href="/account">MA</Link>
       </div>
