@@ -11,6 +11,8 @@ export type Diary = ApiEntity & {
   mediaUrls: string[];
   occurredAt: string;
   growthStage?: string;
+  fruitCount?: number;
+  fruitCountImageUrl?: string;
 };
 
 export type IotReading = ApiEntity & {

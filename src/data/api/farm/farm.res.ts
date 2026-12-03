@@ -6,6 +6,9 @@ export type Farm = ApiEntity & {
   imageUrl?: string;
   name: string;
   region: string;
+  province?: string;
+  district?: string;
+  ward?: string;
   certifications: string[];
   farmerId: string;
   latitude?: number;

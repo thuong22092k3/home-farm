@@ -98,7 +98,14 @@ export function JournalScreen({ initialPlotId, diaryId }: { initialPlotId?: stri
                   <a key={url} href={url} className="block break-all text-sm font-semibold text-[#28654c] underline">
                     Tải tệp {attachment.searchParams.get("filename") || "đính kèm"}
                   </a>
-                ) : <JournalImage key={url} url={url} />;
+                ) : (
+                  <figure key={url}>
+                    <JournalImage url={url} />
+                    {url === entry.fruitCountImageUrl && typeof entry.fruitCount === "number" && (
+                      <figcaption className="mt-2 text-sm text-[#28654c]">AI nhận diện {entry.fruitCount} quả trên cây trong ảnh này</figcaption>
+                    )}
+                  </figure>
+                );
               })}
                   </article>
                 );
