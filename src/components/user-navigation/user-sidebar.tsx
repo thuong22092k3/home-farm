@@ -1,3 +1,5 @@
+import { useNewOrderCountQuery } from "@/data/api/order/order.hooks";
+import { useUnreadNotificationCountQuery } from "@/data/api/notification/notification.hooks";
 import Link from "next/link";
 import { LogOut, X } from "lucide-react";
 import { userDrawerItems } from "@/config/user-navigation";
@@ -24,6 +26,13 @@ export function UserSidebar({
   const isAuthenticated = useAuthStore((state) =>
     Boolean(state.user && state.isAuthenticated),
   );
+  const userId = useAuthStore((state) => state.user?.userId);
+  const orders = useNewOrderCountQuery(typeof userId === "string" ? userId : undefined);
+  const notifications = useUnreadNotificationCountQuery(typeof userId === "string" ? userId : undefined);
+  const counts: Record<string, number> = {
+    "/orders": orders.data?.count ?? 0,
+    "/notifications": notifications.data?.count ?? 0,
+  };
   const logout = useAuthStore((state) => state.logout);
   const visibleItems = userDrawerItems.filter(
     (item) => !isAuthenticated || item.href !== "/login",
@@ -60,9 +69,9 @@ export function UserSidebar({
                   .filter((item) => item.group === group)
                   .map((item) => (
                     <Link
-                      className={`!grid !min-h-9 !w-full !grid-cols-[18px_minmax(0,1fr)_auto] !items-center !justify-start !gap-x-2.5 !rounded-md !px-2 !text-left !text-[13px] !font-bold !text-[#1d1d1d] transition-colors motion-reduce:transition-none ${pathname === item.href ? "!bg-[#eaf1df]" : "hover:!bg-[#f6f7f4]"}`}
+                      className={`!grid !min-h-9 !w-full !grid-cols-[18px_minmax(0,1fr)_auto] !items-center !justify-start !gap-x-2.5 !rounded-md !px-2 !text-left !text-[13px] !font-bold !text-[#1d1d1d] transition-colors motion-reduce:transition-none ${pathname === item.href || (item.href === "/orders" && pathname.startsWith("/orders/")) ? "!bg-[#eaf1df]" : "hover:!bg-[#f6f7f4]"}`}
                       href={item.href}
-                      aria-current={pathname === item.href ? "page" : undefined}
+                      aria-current={pathname === item.href ? "page" : item.href === "/orders" && pathname.startsWith("/orders/") ? "location" : undefined}
                       key={item.href}
                       onClick={onClose}
                     >
@@ -79,9 +88,9 @@ export function UserSidebar({
                       <span className="min-w-0 text-left leading-snug">
                         {item.label}
                       </span>
-                      {item.label === "Đơn hàng" && (
+                      {counts[item.href] > 0 && (
                         <b className="ml-auto min-w-5 rounded-full bg-[#f0443c] px-2 py-0.5 text-center text-xs text-white">
-                          3
+                          {counts[item.href]}
                         </b>
                       )}
                     </Link>

@@ -15,3 +15,6 @@ export const getOrdersAPI = (params?: Partial<BasePaginationRequest<OrderFilters
 
 export const cancelOrderAPI = (id: string, reason: string): Promise<Order> =>
   apiClient.patch(`${ENDPOINTS.ORDERS.BASE}/${id}/cancel`, { reason });
+
+export const getNewOrderCountAPI = () =>
+  apiClient.get<{ count: number }>(ENDPOINTS.ORDERS.BASE + "/new-count");
