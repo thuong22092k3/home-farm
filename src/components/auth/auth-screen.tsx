@@ -95,7 +95,7 @@ export function AuthScreen({ kind }: { kind: AuthScreenKind }) {
             role: UserRoleEnum.USER,
             actorType: "USER",
             accessToken: result.accessToken,
-            refreshToken: "",
+            refreshToken: result.refreshToken,
             vendorId: 0,
             vendorCode: "",
             vendorName: "",

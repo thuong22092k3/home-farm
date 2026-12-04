@@ -83,6 +83,13 @@ export function JournalScreen({ initialPlotId, diaryId }: { initialPlotId?: stri
             <div className="space-y-4">
               {entries.length ? entries.map((entry) => {
                 const focused = diaryId === entry.id;
+                const stageLabels: Record<string, string> = {
+                  GROWING: "Đang phát triển",
+                  FLOWERING: "Đang ra hoa",
+                  FRUITING: "Đang đậu quả",
+                  NEAR_HARVEST: "Gần thu hoạch",
+                };
+                const stage = stageLabels[entry.growthStage ?? ""];
                 const photos = [...new Set((entry.mediaUrls ?? []).filter((url) => typeof url === "string" && /^https?:\/\//i.test(url) && URL.canParse(url)))];
                 return (
                   <article className={"scroll-mt-24 space-y-3 rounded-lg border bg-white p-5 " + (focused ? "border-[#428368] ring-1 ring-[#428368]" : "border-[#dbe3d5]")} key={entry.id} id={"diary-" + entry.id}>
@@ -90,6 +97,7 @@ export function JournalScreen({ initialPlotId, diaryId }: { initialPlotId?: stri
                       <BookOpen aria-hidden="true" className="mt-1 size-5 shrink-0 text-[#28654c]" />
                       <div><h2 className="font-bold">{entry.title || activityNames[entry.activityType] || "Cập nhật từ nhà vườn"}</h2><p className="text-sm text-[#536a5d]">{plotName} · {displayDate(entry.occurredAt ?? entry.createdAt)}</p></div>
                     </div>
+                    {stage && <p className="text-sm font-semibold text-[#28654c]">{stage}</p>}
                     {entry.description && <p className="whitespace-pre-wrap break-words leading-relaxed">{entry.description}</p>}
                     {photos.map((url) => {
                 const attachment = new URL(url);
@@ -101,8 +109,8 @@ export function JournalScreen({ initialPlotId, diaryId }: { initialPlotId?: stri
                 ) : (
                   <figure key={url}>
                     <JournalImage url={url} />
-                    {url === entry.fruitCountImageUrl && typeof entry.fruitCount === "number" && (
-                      <figcaption className="mt-2 text-sm text-[#28654c]">AI nhận diện {entry.fruitCount} quả trên cây trong ảnh này</figcaption>
+                    {url === entry.fruitCountImageUrl && typeof entry.confirmedFruitCount === "number" && (
+                      <figcaption className="mt-2 text-sm text-[#28654c]">{entry.confirmedFruitCount} quả nhìn thấy trong ảnh · Nhà vườn đã xác nhận</figcaption>
                     )}
                   </figure>
                 );
