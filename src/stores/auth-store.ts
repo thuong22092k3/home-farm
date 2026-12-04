@@ -2,7 +2,9 @@
 
 import { AUTH_ROLE_COOKIE_KEY, AUTH_TOKEN_KEYS, AUTH_USER_STORAGE_KEY } from "@/lib/constants/auth.constant";
 import { UserRoleEnum } from "@/lib/enum/user-role.enum";
-import { deleteCookie, setCookie } from "@/lib/helpers/cookie.helper";
+import { deleteCookie, getCookie, setCookie } from "@/lib/helpers/cookie.helper";
+import { apiClient } from "@/data/api/apiClient";
+import { ENDPOINTS } from "@/lib/constants/endpoints.constant";
 import { User } from "@/types/auth.type";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
@@ -11,7 +13,6 @@ type AuthState = {
   user: User | null;
   isAuthenticated: boolean;
 
-  signIn: (credentials: { identifier: string; remember: boolean }) => void;
   setUser: (data: User, remember?: boolean) => void;
   setUserMeta: (data: Pick<User, "role" | "username">) => void;
   logout: () => void;
@@ -41,7 +42,11 @@ function clearAuthCookies() {
 
 function persistUserToStorage(user: User) {
   if (typeof localStorage !== "undefined") {
-    localStorage.setItem(AUTH_USER_STORAGE_KEY, JSON.stringify(user));
+    localStorage.setItem(AUTH_USER_STORAGE_KEY, JSON.stringify({
+      ...user,
+      accessToken: "",
+      refreshToken: "",
+    }));
   }
 }
 
@@ -58,28 +63,6 @@ export const useAuthStore = create<AuthState>()(
     (set) => ({
       user: null,
       isAuthenticated: false,
-
-      signIn: ({ identifier, remember }) => {
-        const username = identifier.trim() || "mai.anh@email.com";
-        const user: User = {
-          userId: 1,
-          actorType: "USER",
-          role: UserRoleEnum.USER,
-          accessToken: `demo-access-${Date.now()}`,
-          refreshToken: `demo-refresh-${Date.now()}`,
-          username,
-          vendorId: 0,
-          vendorCode: "",
-          vendorName: "",
-        };
-        const expires = remember ? 7 : 1 / 48;
-        setCookie(ACCESS_TOKEN_KEY, user.accessToken, expires);
-        setCookie(REFRESH_TOKEN_KEY, user.refreshToken, expires);
-        setCookie(AUTH_ROLE_COOKIE_KEY, user.role, expires);
-        setCookie("remember_account", remember ? username : "", expires);
-        persistUserToStorage(user);
-        set({ user, isAuthenticated: true });
-      },
 
       setUser: (data, remember = true) => {
         setAuthCookies(data.accessToken, data.refreshToken, data.role, remember ? 7 : 1 / 48);
@@ -113,6 +96,9 @@ export const useAuthStore = create<AuthState>()(
       },
 
       logout: () => {
+        const refreshToken = getCookie(REFRESH_TOKEN_KEY);
+        if (refreshToken)
+          void apiClient.post(ENDPOINTS.AUTH.LOGOUT, { refreshToken }).catch(() => undefined);
         clearAuthCookies();
         clearUserFromStorage();
         set({ user: null, isAuthenticated: false });

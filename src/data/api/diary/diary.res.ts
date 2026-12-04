@@ -11,7 +11,7 @@ export type Diary = ApiEntity & {
   mediaUrls: string[];
   occurredAt: string;
   growthStage?: string;
-  fruitCount?: number;
+  confirmedFruitCount?: number;
   fruitCountImageUrl?: string;
 };
 
