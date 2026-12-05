@@ -14,6 +14,10 @@ export type Order = ApiEntity & {
   paymentMethod?: string;
   paymentStatus?: string;
   handedOverAt?: string;
+  refundStatus?: "PENDING" | "SUCCEEDED";
+  refundMode?: "MOMO_SANDBOX" | "DEMO";
+  refundAmount?: number;
+  refundedAt?: string;
   adoptionKind?: "LOT" | "TREE" | "TREE_GROUP";
   adoptionLotId?: string;
   adoptionLotIds?: string[];

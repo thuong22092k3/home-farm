@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronUp } from "lucide-react";
+import { ChevronUp, TriangleAlert } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -445,6 +445,10 @@ export function CheckoutScreen() {
           </button>
         </p>
       )}
+      <div className="rounded-md border border-[#d8dfd0] bg-[#f7f9f4] p-3 text-sm text-[#456152]">
+        <strong className="block text-[#153f30]">Hình thức nông sản khi nhận</strong>
+        Kích thước, màu vỏ và vết rám tự nhiên có thể khác nhau giữa các quả và thay đổi theo mùa. Ảnh cây hoặc lô giúp bạn xem tình trạng vườn trước khi đặt.
+      </div>
       <ul className="space-y-3">
         {seasonGroups.map((item) => (
           <li
@@ -466,6 +470,7 @@ export function CheckoutScreen() {
               {item.cropType && item.cropType !== item.name && (
                 <p className="text-sm text-[#536a5d]">{item.cropType}</p>
               )}
+              <p className="text-xs text-[#536a5d]">{/^https?:\/\//i.test(item.image) ? "Ảnh từ hồ sơ vườn" : "Ảnh minh họa"}</p>
               {item.season && (
                 <p className="text-sm text-[#536a5d]">Mùa vụ {item.season}</p>
               )}
@@ -548,9 +553,39 @@ export function CheckoutScreen() {
       </p>
     </>
   );
+  const hasSubtotal = Boolean(order || plan);
+  const totalLabel = hasSubtotal ? formatVnd(total) : "Chưa chọn gói";
+  const paymentReview = (
+    <div className="mt-4 space-y-3 rounded-lg border border-[#dbe4d5] bg-[#f7f9f3] p-3 text-sm">
+      <h4 className="font-bold">Trước khi thanh toán</h4>
+      {plan && (
+        <div>
+          <div className="font-semibold">{plan.name} · {plan.durationMonths} tháng</div>
+          <ul className="mt-1 list-disc space-y-1 pl-5 text-[#536a5d]">
+            <li>Theo dõi nhật ký chăm sóc cây đã chọn và nhận nông sản theo đơn.</li>
+            {typeof plan.minimumYieldKg === "number" && plan.minimumYieldKg > 0 && (
+              <li>Sản lượng tối thiểu ghi trong gói: {plan.minimumYieldKg.toLocaleString("vi-VN")} kg.</li>
+            )}
+            {plan.includesCertificate && <li>Kèm chứng nhận của gói.</li>}
+            {plan.includesFarmVisit && <li>Kèm quyền tham quan vườn.</li>}
+          </ul>
+        </div>
+      )}
+      <div className="flex items-start gap-2.5 rounded-md border border-amber-200 bg-amber-50 px-3 py-2.5 text-amber-950">
+        <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-700" />
+        <div className="min-w-0">
+          <div className="font-semibold">Giữ chỗ và hủy đơn</div>
+          <div className="mt-1 text-amber-900">
+            Đơn chưa thanh toán tự hết hạn sau <strong>15 phút</strong> kể từ lúc đặt.
+            Nếu cần hủy sau khi đã thanh toán, hãy liên hệ hỗ trợ để kiểm tra đơn và điều kiện hoàn tiền.
+          </div>
+        </div>
+      </div>
+    </div>
+  );
   const totalRow = (
     <p className="total">
-      Tổng thanh toán <b>{formatVnd(total)}</b>
+      Tổng trả trước <b>{totalLabel}</b>
     </p>
   );
   const actions = (
@@ -731,16 +766,21 @@ export function CheckoutScreen() {
         <Sheet open={summaryOpen} onOpenChange={setSummaryOpen}>
           <div className="vn-order-summary fixed! inset-x-0 bottom-0 top-auto! z-40 rounded-t-2xl border-t px-4! pt-3! pb-[calc(0.75rem+env(safe-area-inset-bottom))]! shadow-[0_-8px_30px_#153f301a] [&_.vn-btn]:mt-2!">
             <SheetTrigger className="flex w-full items-center justify-between gap-2 py-1 text-left">
-              <span className="text-sm">Tổng thanh toán</span>
+              <span className="text-sm">Tổng trả trước</span>
               <span className="flex items-center gap-2">
-                <strong className="text-lg">{formatVnd(total)}</strong>
+                <strong className="text-lg">{totalLabel}</strong>
                 <span className="flex items-center gap-0.5 text-xs font-semibold">
                   Chọn gói / Tóm tắt{" "}
                   <ChevronUp aria-hidden="true" className="size-4" />
                 </span>
               </span>
             </SheetTrigger>
-            {actions}
+            <SheetTrigger className="vn-btn w-full" disabled={busy || changePlan.isPending}>
+              Xem lại trước khi thanh toán
+            </SheetTrigger>
+            {order && secondsLeft !== undefined && (
+              <small>Còn {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")} để thanh toán</small>
+            )}
           </div>
           <SheetContent
             side="bottom"
@@ -758,6 +798,7 @@ export function CheckoutScreen() {
               {planPicker}
               {priceRows}
               {totalRow}
+              {paymentReview}
               {actions}
               {messageForm}
             </div>
@@ -768,6 +809,7 @@ export function CheckoutScreen() {
           {planPicker}
           {priceRows}
           {totalRow}
+          {paymentReview}
           {actions}
           {messageForm}
         </aside>
