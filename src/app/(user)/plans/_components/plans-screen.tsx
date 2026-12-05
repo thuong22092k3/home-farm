@@ -1,145 +1,28 @@
 "use client";
-import { useState } from "react";
-import { useSearchParams } from "next/navigation";
-import {
-  ArrowRight,
-  Check,
-  Gift,
-  ShieldCheck,
-  Sprout,
-  Sun,
-} from "lucide-react";
-import { Button, Title } from "@/components/user-navigation/shared-ui";
-import { usePlansQuery } from "@/data/api/plan/plan.hooks";
-import { usePlotQuery } from "@/data/api/plot/plot.hooks";
-import { formatVnd, getPlanPrice } from "@/lib/helpers/customer-catalog.helper";
 
-const planIcons = {
-  SEASONAL: Sprout,
-  GUARANTEED: ShieldCheck,
-  GIFT: Gift,
-  EXPERIENCE: Sun,
-} as const;
-const descriptions: Record<string, string> = {
-  SEASONAL: "Nhận toàn bộ sản lượng thực tế",
-  GUARANTEED: "Đảm bảo sản lượng tối thiểu",
-  GIFT: "Chứng nhận, thiệp và hộp quà",
-  EXPERIENCE: "Cả nhà về vườn tự thu hoạch",
-};
+import Link from "next/link";
+import { useOrdersQuery } from "@/data/api/order/order.hooks";
+import { usePlansQuery } from "@/data/api/plan/plan.hooks";
+import { useAuthStore } from "@/stores/auth-store";
 
 export function PackageScreen() {
-  const searchParams = useSearchParams();
-  const plotId = searchParams.get("plotId") ?? "";
-  const plotQuery = usePlotQuery(plotId);
-  const plansQuery = usePlansQuery();
-  const [pick, setPick] = useState(0);
-  if (plansQuery.isPending)
-    return (
-      <section
-        className="vn-narrow"
-        aria-busy="true"
-        aria-label="Đang tải gói mùa vụ"
-      >
-        <div
-          aria-hidden="true"
-          className="min-h-[60vh] rounded-xl bg-[#e8eadf] motion-safe:animate-pulse"
-        />
-      </section>
-    );
-  const plans = plansQuery.data?.data ?? [];
-  if (plansQuery.isError || plans.length === 0)
-    return (
-      <section className="vn-narrow">
-        <Title
-          eyebrow="KHÔNG THỂ TẢI"
-          title="Chưa có gói mùa vụ"
-          sub="Vui lòng quay lại và thử lại sau."
-        />
-      </section>
-    );
-  const plot = plotQuery.data;
-  const selectedIndex = Math.min(pick, plans.length - 1);
-  const selected = plans[selectedIndex];
-  return (
-    <section className="vn-narrow">
-      <FlowSteps />
-      <Title
-        eyebrow={plot ? `${plot.cropType.toUpperCase()} · ${plot.id}` : "NHẬN NUÔI CÂY"}
-        title="Chọn cách bạn muốn đồng hành"
-        sub={
-          plot
-            ? "So sánh các gói trước khi thanh toán."
-            : plotId && plotQuery.isPending
-              ? "Đang tải thông tin lô để tính giá."
-              : "Chọn lô để xem giá và tiếp tục thanh toán."
-        }
-      />
-      <div className="vn-package-list">
-        {plans.map((plan, index) => {
-          const Icon = planIcons[plan.type as keyof typeof planIcons] ?? Sprout;
-          return (
-            <button
-              className={selectedIndex === index ? "active" : ""}
-              onClick={() => setPick(index)}
-              key={plan.id}
-            >
-              <i>
-                <Icon />
-              </i>
-              <span>
-                <b>{plan.name}</b>
-                <small>
-                  {descriptions[plan.type] ??
-                    `${plan.durationMonths} tháng đồng hành cùng nhà vườn`}
-                </small>
-              </span>
-              <strong>
-                {plot ? formatVnd(getPlanPrice(plot, plan)) : `${plan.durationMonths} tháng`}
-                {plot && <small>/ vụ</small>}
-              </strong>
-              <em>{selectedIndex === index && <Check />}</em>
-            </button>
-          );
-        })}
-      </div>
-      <div className="vn-summary">
-        {plot ? (
-          <>
-            <span>
-              <small>Tổng thanh toán</small>
-              <b>{formatVnd(getPlanPrice(plot, selected))}</b>
-            </span>
-            <Button href={`/checkout?plotId=${plot.id}&planId=${selected.id}`}>
-              Tiếp tục thanh toán <ArrowRight />
-            </Button>
-          </>
-        ) : plotId && plotQuery.isPending ? null : (
-          <Button href="/explore">
-            Chọn lô <ArrowRight />
-          </Button>
-        )}
-      </div>
-    </section>
-  );
-}
-
-function FlowSteps() {
-  return (
-    <div className="vn-steps">
-      <span className="done">
-        <i>
-          <Check />
-        </i>
-        Chọn cây
-      </span>
-      <b />
-      <span className="active">
-        <i>2</i>Chọn gói
-      </span>
-      <b />
-      <span>
-        <i>3</i>Thanh toán
-      </span>
-    </div>
-  );
+  const user = useAuthStore((state) => state.user);
+  const orders = useOrdersQuery(typeof user?.userId === "string" ? user.userId : undefined);
+  const plans = usePlansQuery();
+  const items = orders.data?.data?.filter((order) => order.status !== "CANCELLED" && order.status !== "REFUNDED") ?? [];
+  return <section className="space-y-5">
+    <h1 className="text-3xl font-black">Gói đã chọn</h1>
+    {!user ? <Link className="vn-btn" href="/login">Đăng nhập</Link> :
+      orders.isPending || plans.isPending ? <p role="status">Đang tải gói nhận nuôi…</p> :
+      orders.isError || plans.isError ? <p role="alert">Chưa tải được danh sách gói.</p> :
+      items.length ? <ul className="divide-y rounded-lg border bg-white">{items.map((order) => (
+        <li key={order.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+          <div><strong>{plans.data?.data?.find((plan) => plan.id === order.planId)?.name ?? "Gói nhận nuôi"}</strong>
+            <p className="text-sm">Đơn #{order.id.slice(0, 8)}</p></div>
+          <Link className="underline" href={order.status === "PENDING_PAYMENT" ? `/checkout?orderId=${encodeURIComponent(order.id)}` : `/orders/${encodeURIComponent(order.id)}`}>
+            {order.status === "PENDING_PAYMENT" ? "Đổi gói theo đơn" : "Xem đơn"}
+          </Link>
+        </li>
+      ))}</ul> : <p>Bạn chưa chọn gói nào. <Link className="underline" href="/explore">Khám phá cây và lô</Link></p>}
+  </section>;
 }

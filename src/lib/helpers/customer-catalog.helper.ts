@@ -22,7 +22,7 @@ const demoPlotImages: Record<string, string> = {
 export const formatVnd = (value: number) =>
   new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(value);
 
-export function getPlotImages(plot: Plot) {
+export function getPlotImages(plot: Pick<Plot, "id" | "imageUrl" | "imageUrls">) {
   const images = [...new Set([...(plot.imageUrls ?? []), plot.imageUrl].filter(
     (url): url is string => typeof url === "string" && (/^https?:\/\//i.test(url) && URL.canParse(url) || /^\/images\//.test(url)),
   ))];
@@ -33,7 +33,7 @@ export function getPlotImages(plot: Plot) {
   return [cropImages[hash % cropImages.length]];
 }
 
-export const getPlotImage = (plot: Plot) => getPlotImages(plot)[0];
+export const getPlotImage = (plot: Pick<Plot, "id" | "imageUrl" | "imageUrls">) => getPlotImages(plot)[0];
 
 export const getFarmName = (farms: Farm[] | undefined, farmId: string) =>
   farms?.find((farm) => farm.id === farmId)?.name ?? "Nhà vườn Vườn Nhà";

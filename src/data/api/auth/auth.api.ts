@@ -10,6 +10,6 @@ export async function createCustomerSession(credentials: CustomerCredentials): P
       : ENDPOINTS.AUTH.REGISTER;
   if (endpoint === ENDPOINTS.AUTH.REGISTER)
     return apiClient.post<CustomerSession>(endpoint, credentials);
-  const response = await apiClient.post<{ data: CustomerSession }>(endpoint, credentials);
+  const response = await apiClient.post<{ data: CustomerSession }>(endpoint, { ...credentials, role: "CUSTOMER" });
   return response.data;
 }
