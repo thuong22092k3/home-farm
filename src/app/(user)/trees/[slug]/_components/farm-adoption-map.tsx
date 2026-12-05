@@ -131,10 +131,15 @@ export function FarmAdoptionMap({ farmId, plotId }: { farmId: string; plotId?: s
       ["ADOPTED", "GROWING", "HARVESTED"].includes(tree.status ?? "") ? "Đã nhận nuôi" : "Chưa thể chọn";
     const style = active ? "border-[#193c2d] bg-[#193c2d] text-white" :
       tree.available ? "border-[#dcded2] bg-[#faf9f4] hover:border-[#49826a] hover:bg-[#edf4e9]" : "border-[#d3d4c8] bg-[#e4e4dc] text-[#596057]";
+    const lotImage = lots.find((lot) => lot.id === tree.parentPlotId)?.imageUrl;
+    const treeImage = tree.imageUrl !== lotImage ? photo(tree.imageUrl, "") : "";
     return <button type="button" disabled={!tree.available} aria-pressed={active}
       title={tree.id === plotId ? `${tree.cropType} · Đang xem` : tree.cropType}
       className={`h-full min-h-16 w-full rounded-lg border px-1.5 py-2.5 text-center text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#216246] ${style}`}
       onClick={() => toggle(tree)}>
+      {treeImage && <span className="relative mx-auto mb-2 block w-full max-w-28 aspect-video overflow-hidden rounded">
+        <Image src={treeImage} alt={tree.name} fill unoptimized sizes="112px" className="object-cover" />
+      </span>}
       <span className="flex flex-wrap items-center justify-center gap-1.5">
         {active ? <Check className="size-3.5" aria-hidden="true" /> : tree.available ?
           <Sprout className="size-3.5 text-[#4d866b]" aria-hidden="true" /> : <Lock className="size-3" aria-hidden="true" />}
