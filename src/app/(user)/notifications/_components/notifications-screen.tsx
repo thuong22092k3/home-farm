@@ -44,6 +44,7 @@ const descriptions: Record<string, string> = {
   HARVEST_UPDATED: "Mở đơn hàng để xem số liệu và ảnh thu hoạch khi có.",
   ORDER_CONFIRMED:
     "Nhà vườn đã tiếp nhận đơn và xác nhận lô trồng bạn đã chọn.",
+  PAYMENT_REFUNDED: "Mở đơn hàng để kiểm tra trạng thái và số tiền đã ghi nhận hoàn.",
   PAYMENT_SUCCEEDED:
     "Khoản thanh toán đã được ghi nhận. Bạn có thể kiểm tra giao dịch trong đơn hàng.",
   ORDER_COMPLETED: "Quy trình nhận nuôi của đơn này đã hoàn tất.",

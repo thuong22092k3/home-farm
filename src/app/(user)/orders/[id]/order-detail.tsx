@@ -311,7 +311,17 @@ export function OrderDetail({ id }: { id: string }) {
                 </div>
               )}
             </dl>
-            {!!order.harvestActual?.imageUrls?.length && (
+            {order.refundStatus && (
+            <section className="my-4 rounded-md border border-[#d8e1d3] bg-[#f2f7ed] p-3 text-sm">
+              <h3 className="font-bold">{order.refundStatus === "PENDING" ? "Đang xử lý hoàn tiền" : "Đã ghi nhận hoàn tiền"}</h3>
+              <p className="mt-1 text-[#536a5d]">
+                {order.refundMode === "MOMO_SANDBOX" ? "MoMo Sandbox" : "Thanh toán mô phỏng"}
+                {typeof order.refundAmount === "number" && ` · ${formatVnd(order.refundAmount)}`}
+                {order.refundedAt && ` · ${formatDate(order.refundedAt)}`}
+              </p>
+            </section>
+          )}
+          {!!order.harvestActual?.imageUrls?.length && (
               <section className="my-5">
                 <h3 className="mb-2 text-sm font-bold">Ảnh thu hoạch</h3>
                 <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
