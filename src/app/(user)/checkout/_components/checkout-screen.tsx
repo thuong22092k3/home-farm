@@ -445,6 +445,10 @@ export function CheckoutScreen() {
           </button>
         </p>
       )}
+      <div className="rounded-md border border-[#d8dfd0] bg-[#f7f9f4] p-3 text-sm text-[#456152]">
+        <strong className="block text-[#153f30]">Hình thức nông sản khi nhận</strong>
+        Kích thước, màu vỏ và vết rám tự nhiên có thể khác nhau giữa các quả và thay đổi theo mùa. Ảnh cây hoặc lô giúp bạn xem tình trạng vườn trước khi đặt.
+      </div>
       <ul className="space-y-3">
         {seasonGroups.map((item) => (
           <li
@@ -466,6 +470,7 @@ export function CheckoutScreen() {
               {item.cropType && item.cropType !== item.name && (
                 <p className="text-sm text-[#536a5d]">{item.cropType}</p>
               )}
+              <p className="text-xs text-[#536a5d]">{/^https?:\/\//i.test(item.image) ? "Ảnh từ hồ sơ vườn" : "Ảnh minh họa"}</p>
               {item.season && (
                 <p className="text-sm text-[#536a5d]">Mùa vụ {item.season}</p>
               )}

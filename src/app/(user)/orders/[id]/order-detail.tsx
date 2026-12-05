@@ -3,7 +3,7 @@
 import { LoadingContent } from "@/components/loading-content";
 
 import { useRef, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient, getApiErrorMessage } from "@/data/api/apiClient";
 import { ENDPOINTS } from "@/lib/constants/endpoints.constant";
 import { QUERY_KEYS } from "@/lib/constants/query-keys.constant";
@@ -45,6 +45,51 @@ const paymentLabels: Record<string, string> = {
   REFUNDED: "Đã hoàn tiền",
 };
 
+type HarvestClaim = {
+  id: string;
+  status: string;
+  description: string;
+  updatedAt: string;
+  resolution?: string;
+  hasPhoto?: boolean;
+};
+
+const claimStatusLabels: Record<string, string> = {
+  OPEN: "Đã tiếp nhận",
+  IN_PROGRESS: "Đang xử lý",
+  RESOLVED: "Đã xử lý",
+  CLOSED: "Đã đóng",
+};
+
+async function prepareClaimPhoto(file: File) {
+  if (file.size > 10 * 1024 * 1024)
+    throw new Error("Chọn ảnh gốc tối đa 10 MB.");
+  const bitmap = await createImageBitmap(file).catch(() => {
+    throw new Error("Không mở được ảnh. Hãy chọn ảnh JPEG, PNG hoặc WebP.");
+  });
+  try {
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) throw new Error("Không xử lý được ảnh trên trình duyệt này.");
+    for (const limit of [960, 720, 480]) {
+      const ratio = Math.min(1, limit / Math.max(bitmap.width, bitmap.height));
+      canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
+      canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      for (const quality of [0.8, 0.6, 0.4]) {
+        const photo = canvas.toDataURL("image/jpeg", quality);
+        if (photo.startsWith("data:image/jpeg;base64,") && photo.length <= 23 + 4 * Math.ceil(55 * 1024 / 3))
+          return photo;
+      }
+    }
+    throw new Error("Ảnh quá lớn sau khi nén. Hãy chọn ảnh nhỏ hơn.");
+  } finally {
+    bitmap.close();
+  }
+}
+
 function formatDate(value?: string) {
   const time = Date.parse(value ?? "");
   return Number.isFinite(time) ? dateFormat.format(time) : "Chưa cập nhật";
@@ -81,6 +126,16 @@ export function OrderDetail({ id }: { id: string }) {
   const closeFocus = useRef<"conversation" | "claim" | null>(null);
   const [showClaim, setShowClaim] = useState(false);
   const [description, setDescription] = useState("");
+  const [claimFile, setClaimFile] = useState<File | null>(null);
+  const claimsPath = `${ENDPOINTS.ORDERS.BASE}/${encodeURIComponent(id)}/claim`;
+  const claimsKey = [QUERY_KEYS.ORDERS, "harvest-claims", customerId, id];
+  const canClaim =
+    order && ["HARVESTED", "FULFILLING", "COMPLETED"].includes(order.status);
+  const claims = useQuery({
+    queryKey: claimsKey,
+    enabled: Boolean(canClaim),
+    queryFn: () => apiClient.get<HarvestClaim[]>(claimsPath),
+  });
   const receipt = useMutation({
     retry: false,
     mutationFn: () =>
@@ -95,21 +150,24 @@ export function OrderDetail({ id }: { id: string }) {
   });
   const claim = useMutation({
     retry: false,
-    mutationFn: () =>
-      apiClient.post<{ id: string }>(
-        `${ENDPOINTS.ORDERS.BASE}/${encodeURIComponent(id)}/claim`,
-        { content: description.trim() },
-      ),
+    mutationFn: async () => {
+      const photo = claimFile ? await prepareClaimPhoto(claimFile) : undefined;
+      return apiClient.post<{ id: string }>(claimsPath, {
+        content: description.trim(),
+        ...(photo ? { photo } : {}),
+      });
+    },
     onSuccess: () => {
       setDescription("");
+      setClaimFile(null);
       setShowClaim(false);
+      void cache.invalidateQueries({ queryKey: claimsKey });
     },
   });
   const handedOver = order && isHandedOver(order);
   const canReceive =
     handedOver && ["PAID", "SUCCEEDED"].includes(order.paymentStatus ?? "");
-  const canClaim =
-    order && ["HARVESTED", "FULFILLING", "COMPLETED"].includes(order.status);
+
 
   return (
     <section className="vn-narrow">
@@ -486,6 +544,12 @@ export function OrderDetail({ id }: { id: string }) {
                       onChange={(event) => setDescription(event.target.value)}
                     />
                   </label>
+                  <label className="block text-sm font-semibold">
+                    Ảnh nông sản hoặc bao bì (không bắt buộc)
+                    <input type="file" accept="image/jpeg,image/png,image/webp" disabled={claim.isPending}
+                      className="mt-1 block max-w-full text-sm font-normal"
+                      onChange={(event) => setClaimFile(event.target.files?.[0] ?? null)} />
+                  </label>
                   <button
                     className="vn-btn disabled:opacity-50"
                     disabled={!description.trim() || claim.isPending}
@@ -494,6 +558,26 @@ export function OrderDetail({ id }: { id: string }) {
                   </button>
                 </form>
               )}
+              <div className="mt-4 border-t border-[#d8e1d3] pt-3">
+                <h2 className="font-bold">Theo dõi yêu cầu hỗ trợ</h2>
+                {claims.isPending && <p role="status" className="mt-2 text-sm">Đang tải yêu cầu…</p>}
+                {claims.isError && <p role="alert" className="mt-2 text-sm">Chưa tải được yêu cầu.{" "}
+                  <button type="button" className="underline" onClick={() => void claims.refetch()}>Thử lại</button>
+                </p>}
+                {claims.isSuccess && !claims.data.length && <p className="mt-2 text-sm text-[#536a5d]">Bạn chưa gửi yêu cầu cho đơn này.</p>}
+                <ul className="mt-2 space-y-2">
+                  {claims.data?.map((ticket) => <li key={ticket.id} className="rounded-md border border-[#d8e1d3] bg-[#f7f9f4] p-3 text-sm">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <strong>#{ticket.id.slice(0, 8).toUpperCase()}</strong>
+                      <span className="rounded bg-[#e6efe2] px-2 py-0.5 font-semibold">{claimStatusLabels[ticket.status] ?? ticket.status}</span>
+                      <span className="text-[#536a5d]">{formatDate(ticket.updatedAt)}</span>
+                    </div>
+                    <p className="mt-2 whitespace-pre-wrap break-words">{ticket.description}</p>
+                    {ticket.hasPhoto && <p className="mt-1 text-[#536a5d]">Có ảnh đính kèm</p>}
+                    {ticket.resolution && <p className="mt-2 whitespace-pre-wrap break-words"><strong>Phản hồi hỗ trợ</strong><br />{ticket.resolution}</p>}
+                  </li>)}
+                </ul>
+              </div>
               {claim.data && (
                 <p className="mt-3 text-sm" role="status">
                   Đã gửi yêu cầu hỗ trợ #
