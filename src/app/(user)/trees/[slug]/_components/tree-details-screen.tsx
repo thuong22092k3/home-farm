@@ -1,5 +1,6 @@
 "use client";
 
+import { FarmAdoptionMap } from "./farm-adoption-map";
 import { useState } from "react";
 import Image from "next/image";
 import { CalendarDays, Leaf, MapPin, MessageCircle, ShieldCheck, Star, UserRound } from "lucide-react";
@@ -34,5 +35,5 @@ export function TreeDetailScreen({ plotId }: { plotId: string }) {
       <h1>{plot.cropType}</h1>
       <p className="text-sm leading-relaxed text-[#617268] [overflow-wrap:anywhere]">Mã cây {plot.id}</p>
       <p className="flex items-start gap-2 text-sm leading-relaxed"><MapPin className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{farmName}</p>
-    </div><div className="vn-stars"><Star />Mùa vụ {plot.season}</div><p>Cây được nhà vườn xác minh và cập nhật minh bạch qua nhật ký chăm sóc. Bạn nhận quyền theo dõi toàn bộ mùa vụ sau khi hoàn tất đăng ký.</p><div className="vn-metrics"><span><Leaf /><small>MÙA VỤ</small><b>{plot.season}</b></span><span><CalendarDays /><small>THU HOẠCH</small><b>{harvest}</b></span><span><ShieldCheck /><small>TRẠNG THÁI</small><b>{plot.status}</b></span></div><article className="vn-farmer"><UserRound/> <span><small>NHÀ VƯỜN CHĂM SÓC</small><b>{farmName}</b></span><button><MessageCircle /></button></article><div className="vn-buy"><span><small>Giá cơ bản theo vụ</small><b>{formatVnd(plot.price)}</b></span><Button href={`/plans?plotId=${plot.id}`}>Chọn cây này</Button></div></div></div></section>;
+    </div><div className="vn-stars"><Star />Mùa vụ {plot.season}</div><p>Cây được nhà vườn xác minh và cập nhật minh bạch qua nhật ký chăm sóc. Bạn nhận quyền theo dõi toàn bộ mùa vụ sau khi hoàn tất đăng ký.</p><div className="vn-metrics"><span><Leaf /><small>MÙA VỤ</small><b>{plot.season}</b></span><span><CalendarDays /><small>THU HOẠCH</small><b>{harvest}</b></span><span><ShieldCheck /><small>TRẠNG THÁI</small><b>{plot.status}</b></span></div><article className="vn-farmer"><UserRound/> <span><small>NHÀ VƯỜN CHĂM SÓC</small><b>{farmName}</b></span><button><MessageCircle /></button></article><div className="vn-buy"><span><small>Giá cơ bản theo vụ</small><b>{formatVnd(plot.price)}</b></span><a className="vn-btn" href="#chon-cay-lo">Chọn cây hoặc lô</a></div></div></div><FarmAdoptionMap farmId={plot.farmId} plotId={plot.id} /></section>;
 }

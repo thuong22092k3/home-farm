@@ -4,25 +4,38 @@ import { useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { ChevronUp } from "lucide-react";
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { toast } from "sonner";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getFarmAPI } from "@/data/api/farm/farm.api";
 import { sendGardenMessageAPI } from "@/data/api/message/message.api";
-import { API_BASE_URL } from "@/data/api/apiClient";
+import { API_BASE_URL, apiClient } from "@/data/api/apiClient";
 import { QUERY_KEYS } from "@/lib/constants/query-keys.constant";
 import { useCreatePaymentIntentMutation } from "@/data/api/payment/payment.hooks";
 import type { PaymentProvider } from "@/data/api/payment/payment.req";
 import type { Order } from "@/data/api/order/order.res";
 import { BackLink, Title } from "@/components/user-navigation/shared-ui";
-import { useCreateOrderMutation, useOrderQuery } from "@/data/api/order/order.hooks";
+import {
+  useCreateOrderMutation,
+  useOrderQuery,
+} from "@/data/api/order/order.hooks";
 import { usePlansQuery } from "@/data/api/plan/plan.hooks";
 import { usePlotQuery } from "@/data/api/plot/plot.hooks";
-import { formatVnd, getPlanPrice } from "@/lib/helpers/customer-catalog.helper";
+import {
+  formatVnd,
+  getPlanPrice,
+  getPlotImage,
+} from "@/lib/helpers/customer-catalog.helper";
+import { changeOrderPlanAPI } from "@/data/api/order/order.api";
 import { useAuthStore } from "@/stores/auth-store";
 
-export function CheckoutScreen(){
+export function CheckoutScreen() {
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
@@ -38,10 +51,23 @@ export function CheckoutScreen(){
   const loginHref = `/login?redirect=${encodeURIComponent(`/checkout?${searchParams.toString()}`)}`;
   const sendMessage = useMutation({
     retry: false,
-    mutationFn: async ({ farmId, senderId, content }: { farmId: string; senderId: string; content: string }) => {
+    mutationFn: async ({
+      farmId,
+      senderId,
+      content,
+    }: {
+      farmId: string;
+      senderId: string;
+      content: string;
+    }) => {
       const farm = await getFarmAPI(farmId);
-      if (!farm.farmerId) throw new Error("Chưa xác định được chủ vườn của lô này.");
-      return sendGardenMessageAPI({ senderId, recipientId: farm.farmerId, content });
+      if (!farm.farmerId)
+        throw new Error("Chưa xác định được chủ vườn của lô này.");
+      return sendGardenMessageAPI({
+        senderId,
+        recipientId: farm.farmerId,
+        content,
+      });
     },
     onSuccess: () => {
       setMessage("");
@@ -55,16 +81,70 @@ export function CheckoutScreen(){
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
-  const [showRecipientErrors, setShowRecipientErrors] = useState(false);
+  const [showCheckoutErrors, setShowCheckoutErrors] = useState(false);
   const orderId = searchParams.get("orderId") ?? reservation?.id ?? "";
   const orderQuery = useOrderQuery(orderId, customerId);
-  const loadedOrder = orderQuery.data?.id === orderId
-    ? orderQuery.data : reservation?.id === orderId ? reservation : undefined;
-  const order = loadedOrder?.customerId === customerId ? loadedOrder : undefined;
-  const plotId = order?.plotId ?? searchParams.get("plotId") ?? "";
-  const planId = order?.planId ?? searchParams.get("planId") ?? "";
+  const loadedOrder =
+    orderQuery.data?.id === orderId
+      ? orderQuery.data
+      : reservation?.id === orderId
+        ? reservation
+        : undefined;
+  const order =
+    loadedOrder?.customerId === customerId ? loadedOrder : undefined;
+  const plotId =
+    order?.adoptionLotId ?? order?.plotId ?? searchParams.get("plotId") ?? "";
+  const requestedTreeIds = [...new Set(searchParams.getAll("treeId"))];
+  const groupIds =
+    order?.adoptionKind === "TREE_GROUP"
+      ? (order.adoptedTreeIds ?? [])
+      : order
+        ? []
+        : requestedTreeIds;
+  const [selectedPlan, setSelectedPlan] = useState<string>();
+  const planId =
+    selectedPlan ?? order?.planId ?? searchParams.get("planId") ?? "";
   const plotQuery = usePlotQuery(plotId);
   const plansQuery = usePlansQuery();
+  const groupMap = useQuery({
+    queryKey: ["checkout-tree-group", plotQuery.data?.farmId, plotId],
+    enabled: groupIds.length > 0 && Boolean(plotQuery.data?.farmId),
+    queryFn: () =>
+      apiClient.get<{
+        plots: {
+          id: string;
+          parentPlotId?: string;
+          kind: "LOT" | "TREE";
+          name: string;
+          cropType?: string;
+          season?: string;
+          imageUrl?: string;
+          price: number;
+          available: boolean;
+        }[];
+      }>(`/api/v1/farms/${encodeURIComponent(plotQuery.data!.farmId)}/map`),
+  });
+  const groupTrees =
+    groupMap.data?.plots.filter(
+      (item) =>
+        item.kind === "TREE" && item.parentPlotId && groupIds.includes(item.id),
+    ) ?? [];
+  const groupInvalid =
+    !order &&
+    groupIds.length > 0 &&
+    (groupIds.length < 2 ||
+      groupIds.length > 100 ||
+      groupTrees.length !== groupIds.length ||
+      !groupTrees.some((item) => item.parentPlotId === plotId) ||
+      groupTrees.some((item) => !item.available));
+  const changePlan = useMutation({
+    mutationFn: (planId: string) => changeOrderPlanAPI(orderId, planId),
+    onSuccess: async (updated) => {
+      setReservation(updated);
+      setSelectedPlan(updated.planId);
+      await queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.ORDERS] });
+    },
+  });
   const createOrder = useCreateOrderMutation();
   const createPayment = useCreatePaymentIntentMutation();
   const plan = plansQuery.data?.data?.find((item) => item.id === planId);
@@ -99,42 +179,93 @@ export function CheckoutScreen(){
   }, [expiry, pending, queryClient]);
 
   const recipientFields = [
-    { id: "recipient-name", label: "Họ và tên", value: name, savedValue: order?.recipientName, setValue: setName, type: "text", autoComplete: "name" },
-    { id: "recipient-phone", label: "Số điện thoại", value: phone, savedValue: order?.recipientPhone, setValue: setPhone, type: "tel", autoComplete: "tel" },
-    { id: "recipient-address", label: "Địa chỉ nhận nông sản", value: address, savedValue: order?.shippingAddress, setValue: setAddress, type: "text", autoComplete: "street-address" },
+    {
+      id: "recipient-name",
+      label: "Họ và tên",
+      value: name,
+      savedValue: order?.recipientName,
+      setValue: setName,
+      type: "text",
+      autoComplete: "name",
+    },
+    {
+      id: "recipient-phone",
+      label: "Số điện thoại",
+      value: phone,
+      savedValue: order?.recipientPhone,
+      setValue: setPhone,
+      type: "tel",
+      autoComplete: "tel",
+    },
+    {
+      id: "recipient-address",
+      label: "Địa chỉ nhận nông sản",
+      value: address,
+      savedValue: order?.shippingAddress,
+      setValue: setAddress,
+      type: "text",
+      autoComplete: "street-address",
+    },
   ];
 
   const submit = async () => {
-    if (submitting.current || !customerId || (orderId && !order)) return;
+    if (
+      changePlan.isPending ||
+      submitting.current ||
+      !customerId ||
+      (orderId && !order)
+    )
+      return;
+    // eslint-disable-next-line react-hooks/purity
     if (order && (!pending || !expiry || expiry <= Date.now())) return;
     if (!order) {
-      const firstMissingField = recipientFields.find(({ value }) => !value.trim());
-      if (firstMissingField) {
-        setShowRecipientErrors(true);
-        const field = document.getElementById(firstMissingField.id);
-        if (isMobile && summaryOpen) {
+      const firstMissingField = recipientFields.find(
+        ({ value }) => !value.trim(),
+      );
+      if (!plan || firstMissingField) {
+        setShowCheckoutErrors(true);
+        const field = !plan
+          ? (document.querySelector<HTMLInputElement>(
+              '#adoption-plans input[name="adoption-plan"]',
+            ) ?? document.getElementById("adoption-plans"))
+          : firstMissingField
+            ? document.getElementById(firstMissingField.id)
+            : null;
+        if (isMobile && !plan && !summaryOpen) {
+          setSummaryOpen(true);
+        } else if (isMobile && summaryOpen && plan) {
           missingFieldFocus.current = field;
           setSummaryOpen(false);
         } else {
           field?.focus();
         }
-        toast.error("Vui lòng điền đầy đủ thông tin người nhận.");
         return;
       }
-      if (!plotId || !plan) return;
+      if (!plotId || groupInvalid) return;
     }
     submitting.current = true;
     setBusy(true);
     try {
-      const heldOrder = order ?? await createOrder.mutateAsync({
-        customerId, plotId, planId, fulfillmentMethod: "HOME_DELIVERY",
-        recipientName: name.trim(), recipientPhone: phone.trim(), shippingAddress: address.trim(),
-      });
+      const heldOrder =
+        order ??
+        (await createOrder.mutateAsync({
+          customerId,
+          plotId,
+          planId,
+          ...(groupIds.length ? { treeIds: groupIds } : {}),
+          fulfillmentMethod: "HOME_DELIVERY",
+          recipientName: name.trim(),
+          recipientPhone: phone.trim(),
+          shippingAddress: address.trim(),
+        }));
       setReservation(heldOrder);
       const returnPage = new URL(window.location.href);
       returnPage.searchParams.set("orderId", heldOrder.id);
       window.history.replaceState(null, "", returnPage);
-      const intent = await createPayment.mutateAsync({ orderId: heldOrder.id, provider });
+      const intent = await createPayment.mutateAsync({
+        orderId: heldOrder.id,
+        provider,
+      });
       setSessionExpiry(intent.expiresAt);
       const origin = new URL(API_BASE_URL).origin;
       const sandbox = new URL(intent.checkoutUrl, origin);
@@ -160,94 +291,443 @@ export function CheckoutScreen(){
     }
   };
 
-  if (orderId && (!customerId || orderQuery.isError || !order || !pending || secondsLeft === 0)) {
+  if (
+    orderId &&
+    (!customerId ||
+      orderQuery.isError ||
+      !order ||
+      !pending ||
+      secondsLeft === 0)
+  ) {
     const paid = order?.status === "PAID" || order?.paymentStatus === "PAID";
     return (
       <section className="vn-narrow">
-        <h1 className="text-xl font-bold">{!customerId ? "Đăng nhập để xem đơn" :
-          paid ? "Đã thanh toán" : orderQuery.isPending && !orderQuery.isError ? "Đang kiểm tra đơn hàng…" :
-          secondsLeft === 0 || order?.status === "EXPIRED" ? "Đơn giữ chỗ đã hết hạn" :
-          order ? "Đơn không còn chờ thanh toán" : "Không thể tải đơn hàng"}</h1>
+        <h1 className="text-xl font-bold">
+          {!customerId
+            ? "Đăng nhập để xem đơn"
+            : paid
+              ? "Đã thanh toán"
+              : orderQuery.isPending && !orderQuery.isError
+                ? "Đang kiểm tra đơn hàng…"
+                : secondsLeft === 0 || order?.status === "EXPIRED"
+                  ? "Đơn giữ chỗ đã hết hạn"
+                  : order
+                    ? "Đơn không còn chờ thanh toán"
+                    : "Không thể tải đơn hàng"}
+        </h1>
         <div className="mt-4 flex flex-wrap gap-3">
-          <Link className="vn-btn" href={!customerId ? loginHref : paid ? "/orders" : "/explore"}>
-            {!customerId ? "Đăng nhập" : paid ? "Xem đơn hàng" : "Quay lại chọn lô"}
+          <Link
+            className="vn-btn"
+            href={!customerId ? loginHref : paid ? "/orders" : "/explore"}
+          >
+            {!customerId
+              ? "Đăng nhập"
+              : paid
+                ? "Xem đơn hàng"
+                : "Quay lại chọn lô"}
           </Link>
-          {customerId && orderQuery.isError && <button type="button" onClick={() => void orderQuery.refetch()}>Tải lại</button>}
+          {customerId && orderQuery.isError && (
+            <button type="button" onClick={() => void orderQuery.refetch()}>
+              Tải lại
+            </button>
+          )}
         </div>
       </section>
     );
   }
-  if (!plotId || !planId) return <section className="vn-narrow"><BackLink href="/explore">Chọn cây và gói mùa vụ</BackLink></section>;
-  if(plotQuery.isPending||plansQuery.isPending)return <div className="vn-checkout min-h-[60vh] animate-pulse bg-[#e8eadf]"/>;
-  if(!plotQuery.data||!plan)return <section className="vn-narrow"><Title eyebrow="THIẾU THÔNG TIN" title="Không tìm thấy cây hoặc gói mùa vụ"/></section>;
-  const total = order?.total ?? getPlanPrice(plotQuery.data, plan);
-  const details = (<>
-    <h3>Thông tin mùa vụ</h3>
-    <article>🌱 <span>
-    <small>{plotQuery.data.cropType.toUpperCase()}</small>
-    <b>{plotQuery.data.id} · {plan.name}</b><em>Mùa {plotQuery.data.season}</em></span></article><p>Gói nhận nuôi <b>{formatVnd(total)}</b></p><p>Phí nền tảng <b>Miễn phí</b></p>
-  </>);
-  const totalRow = <p className="total">Tổng thanh toán <b>{formatVnd(total)}</b></p>;
-  const actions = (<>
-  {customerId ? <button type="button" className="vn-btn w-full" disabled={busy || Boolean(order && !expiry)} onClick={submit}>{busy ? "Đang xử lý…" : order ? "Tiếp tục thanh toán demo" : "Đặt đơn và thanh toán demo"}</button> : <Link className="vn-btn w-full" href={loginHref}>Đăng nhập để đặt đơn</Link>}
-  {order && <small>Chờ thanh toán{secondsLeft !== undefined && ` · Còn ${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}`}</small>}
-  {customerId ? (
-    <button type="button" className="vn-btn light" aria-expanded={messageOpen && (!isMobile || summaryOpen)}
-      disabled={sendMessage.isPending} onClick={() => {
-        if (isMobile && !summaryOpen) {
-          setMessageOpen(true);
-          setSummaryOpen(true);
-          return;
-        }
-        setMessageOpen(!messageOpen);
-      }}>
-      Nhắn chủ vườn
-    </button>
-  ) : <Link className="vn-btn light" href={loginHref}>Đăng nhập để nhắn chủ vườn</Link>}
-    </>);
+  if (!plotId)
+    return (
+      <section className="vn-narrow">
+        <BackLink href="/explore">Chọn cây và gói mùa vụ</BackLink>
+      </section>
+    );
+  if (
+    plotQuery.isPending ||
+    plansQuery.isPending ||
+    (!order && groupMap.isPending && groupMap.fetchStatus === "fetching")
+  )
+    return (
+      <div className="vn-checkout min-h-[60vh] animate-pulse bg-[#e8eadf]" />
+    );
+  if (!plotQuery.data || plansQuery.isError)
+    return (
+      <section className="vn-narrow">
+        <Title
+          eyebrow="THIẾU THÔNG TIN"
+          title="Không tìm thấy cây hoặc gói mùa vụ"
+        />
+      </section>
+    );
+  if (groupInvalid)
+    return (
+      <section className="vn-narrow">
+        <BackLink
+          href={`/explore/${encodeURIComponent(plotQuery.data.farmId)}`}
+        >
+          Quay lại chọn cây
+        </BackLink>
+        <p role="alert">
+          Nhóm cây không còn đủ chỗ hoặc không tải được. Vui lòng kiểm tra lại
+          sơ đồ.
+        </p>
+        {groupMap.isError && (
+          <button onClick={() => void groupMap.refetch()} className="underline">
+            Thử lại
+          </button>
+        )}
+      </section>
+    );
+  const lotCount =
+    order?.adoptionLotIds?.length ??
+    new Set(groupTrees.map((item) => item.parentPlotId)).size;
+  const groupPrice =
+    order?.adoptionBasePrice ??
+    groupTrees.reduce((sum, item) => sum + item.price, 0);
+  const priceForPlan = (option: NonNullable<typeof plan>) =>
+    groupIds.length
+      ? Math.round(groupPrice * option.priceMultiplier)
+      : getPlanPrice(plotQuery.data, option);
+  const planInvalid = !order && showCheckoutErrors && !plan;
+  const recipientInvalid =
+    !order &&
+    showCheckoutErrors &&
+    recipientFields.some(({ value }) => !value.trim());
+  const total = order?.total ?? (plan ? priceForPlan(plan) : 0);
+  const seasonGroups = groupIds.length
+    ? [...new Set(groupTrees.map((tree) => tree.parentPlotId ?? plotId))].map(
+        (lotId) => {
+          const lot = groupMap.data?.plots.find((item) => item.id === lotId);
+          const trees = groupTrees.filter(
+            (tree) => tree.parentPlotId === lotId,
+          );
+          return {
+            id: lotId,
+            name: lot?.name || lot?.cropType || "Lô trồng",
+            cropType: lot?.cropType ?? trees[0]?.cropType,
+            season: lot?.season ?? trees[0]?.season,
+            image: getPlotImage(lot?.imageUrl ? lot : trees[0]),
+            trees,
+          };
+        },
+      )
+    : [
+        {
+          id: plotId,
+          name: plotQuery.data.name || plotQuery.data.cropType,
+          cropType: plotQuery.data.cropType,
+          season: plotQuery.data.season,
+          image: getPlotImage(plotQuery.data),
+          trees: [],
+        },
+      ];
+  const seasonDetails = (
+    <div className="my-6 space-y-3" aria-labelledby="checkout-season-heading">
+      <h3 id="checkout-season-heading">Thông tin mùa vụ</h3>
+      {groupIds.length > 0 && (
+        <p className="text-sm text-[#536a5d]">
+          {groupIds.length} cây đã chọn{lotCount > 1 ? ` ở ${lotCount} lô` : ""}
+        </p>
+      )}
+      {groupIds.length > 0 && groupMap.isPending && (
+        <p role="status" className="text-sm">
+          Đang tải thông tin các lô…
+        </p>
+      )}
+      {groupIds.length > 0 && groupMap.isError && (
+        <p className="text-sm">
+          Chưa tải được thông tin các lô.{" "}
+          <button
+            type="button"
+            className="underline"
+            onClick={() => void groupMap.refetch()}
+          >
+            Thử lại
+          </button>
+        </p>
+      )}
+      <ul className="space-y-3">
+        {seasonGroups.map((item) => (
+          <li
+            key={item.id}
+            className="flex gap-4 rounded-lg border border-[#d8dfd0] bg-white p-3 sm:p-4"
+          >
+            <div className="relative size-20 shrink-0 overflow-hidden rounded-md bg-[#e7eddf] sm:size-24">
+              <Image
+                src={item.image}
+                alt=""
+                fill
+                unoptimized
+                sizes="(max-width: 640px) 80px, 96px"
+                className="object-cover"
+              />
+            </div>
+            <div className="min-w-0 space-y-1">
+              <h4 className="break-words font-semibold">{item.name}</h4>
+              {item.cropType && item.cropType !== item.name && (
+                <p className="text-sm text-[#536a5d]">{item.cropType}</p>
+              )}
+              {item.season && (
+                <p className="text-sm text-[#536a5d]">Mùa vụ {item.season}</p>
+              )}
+              {item.trees.length > 0 && (
+                <p className="break-words text-sm">
+                  <strong>{item.trees.length} cây:</strong>{" "}
+                  {item.trees.map((tree) => tree.name).join(", ")}
+                </p>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+  const planPicker = (
+    <fieldset
+      id="adoption-plans"
+      tabIndex={-1}
+      className="my-5 min-w-0 scroll-mt-28 space-y-2"
+      aria-invalid={planInvalid}
+      aria-describedby={planInvalid ? "adoption-plan-error" : undefined}
+      disabled={busy || changePlan.isPending || (!!order && !pending)}
+    >
+      <legend className="mb-2 font-bold">Chọn gói nhận nuôi</legend>
+      {planInvalid && (
+        <p
+          id="adoption-plan-error"
+          role="alert"
+          className="text-sm font-semibold text-red-700"
+        >
+          Vui lòng chọn gói nhận nuôi.
+        </p>
+      )}
+      {plansQuery.data?.data?.map((option) => (
+        <label
+          key={option.id}
+          className={`flex cursor-pointer items-center gap-2 rounded-lg border bg-white px-3 py-2.5 has-[:checked]:border-[#286c4e]`}
+          style={
+            planInvalid
+              ? { borderColor: "#dc2626", backgroundColor: "#fffafa" }
+              : undefined
+          }
+        >
+          <input
+            type="radio"
+            name="adoption-plan"
+            aria-invalid={planInvalid}
+            aria-describedby={planInvalid ? "adoption-plan-error" : undefined}
+            checked={planId === option.id}
+            onChange={() => {
+              if (order) changePlan.mutate(option.id);
+              else setSelectedPlan(option.id);
+            }}
+          />
+          <span className="min-w-0 flex-1 text-sm">
+            <strong>{option.name}</strong>
+            <small className="block">{option.durationMonths} tháng</small>
+          </span>
+          <strong className="shrink-0 text-sm">
+            {formatVnd(priceForPlan(option))}
+          </strong>
+        </label>
+      ))}
+      {changePlan.isError && (
+        <p role="alert" className="text-sm text-red-700">
+          Không đổi được gói. Gói chỉ đổi được khi đơn đang chờ và chưa có giao
+          dịch MoMo đang xử lý.
+        </p>
+      )}
+    </fieldset>
+  );
+  const priceRows = (
+    <>
+      <p>
+        Gói nhận nuôi <b>{plan ? formatVnd(total) : "Chưa chọn"}</b>
+      </p>
+      <p>
+        Phí nền tảng <b>Miễn phí</b>
+      </p>
+    </>
+  );
+  const totalRow = (
+    <p className="total">
+      Tổng thanh toán <b>{formatVnd(total)}</b>
+    </p>
+  );
+  const actions = (
+    <>
+      {(planInvalid || recipientInvalid) && (
+        <p
+          role="alert"
+          className="my-2 rounded-md bg-[#fef2f2] px-3 py-2 text-sm font-semibold"
+          style={{ color: "#b91c1c" }}
+        >
+          {planInvalid && recipientInvalid
+            ? "Chọn gói nhận nuôi và điền thông tin người nhận."
+            : planInvalid
+              ? "Chọn gói nhận nuôi để tiếp tục."
+              : "Điền các ô thông tin người nhận còn thiếu."}
+        </p>
+      )}
+      {customerId ? (
+        <button
+          type="button"
+          className="vn-btn w-full"
+          disabled={busy || changePlan.isPending || Boolean(order && !expiry)}
+          onClick={submit}
+        >
+          {busy
+            ? "Đang xử lý…"
+            : order
+              ? "Tiếp tục thanh toán demo"
+              : "Đặt đơn và thanh toán demo"}
+        </button>
+      ) : (
+        <Link className="vn-btn w-full" href={loginHref}>
+          Đăng nhập để đặt đơn
+        </Link>
+      )}
+      {order && (
+        <small>
+          Chờ thanh toán
+          {secondsLeft !== undefined &&
+            ` · Còn ${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}`}
+        </small>
+      )}
+      {customerId ? (
+        <button
+          type="button"
+          className="vn-btn light"
+          aria-expanded={messageOpen && (!isMobile || summaryOpen)}
+          disabled={sendMessage.isPending}
+          onClick={() => {
+            if (isMobile && !summaryOpen) {
+              setMessageOpen(true);
+              setSummaryOpen(true);
+              return;
+            }
+            setMessageOpen(!messageOpen);
+          }}
+        >
+          Nhắn chủ vườn
+        </button>
+      ) : (
+        <Link className="vn-btn light" href={loginHref}>
+          Đăng nhập để nhắn chủ vườn
+        </Link>
+      )}
+    </>
+  );
   const messageForm = customerId && messageOpen && (
-    <form className="mt-3" onSubmit={(event) => {
-      event.preventDefault();
-      if (!message.trim() || !plotQuery.data || sendMessage.isPending) return;
-      sendMessage.mutate({ farmId: plotQuery.data.farmId, senderId: customerId, content: message.trim() });
-    }}>
+    <form
+      className="mt-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!message.trim() || !plotQuery.data || sendMessage.isPending) return;
+        sendMessage.mutate({
+          farmId: plotQuery.data.farmId,
+          senderId: customerId,
+          content: message.trim(),
+        });
+      }}
+    >
       <label className="block">
         Nội dung tin nhắn
-        <textarea className="mt-1 w-full rounded-md border p-2" value={message} required maxLength={1000}
-          onChange={(event) => setMessage(event.target.value)} disabled={sendMessage.isPending} />
+        <textarea
+          className="mt-1 w-full rounded-md border p-2"
+          value={message}
+          required
+          maxLength={1000}
+          onChange={(event) => setMessage(event.target.value)}
+          disabled={sendMessage.isPending}
+        />
       </label>
-      <button type="submit" className="vn-btn" disabled={!message.trim() || sendMessage.isPending}>
+      <button
+        type="submit"
+        className="vn-btn"
+        disabled={!message.trim() || sendMessage.isPending}
+      >
         {sendMessage.isPending ? "Đang gửi…" : "Gửi tin nhắn"}
       </button>
     </form>
   );
-  return <div className="vn-checkout"><section className={isMobile ? "mb-[calc(11rem+env(safe-area-inset-bottom))]" : undefined}><BackLink href={`/plans?plotId=${plotId}`}>Quay lại chọn gói</BackLink><Title eyebrow="BƯỚC CUỐI CÙNG" title="Đặt cây theo mùa vụ" sub={`Hoàn tất để ${plotQuery.data.cropType} chính thức thuộc về mùa vườn của bạn.`}/><h3>Thông tin người nhận</h3><div className="vn-form">
-        {recipientFields.map(({ id, label, value, savedValue, setValue, type, autoComplete }) => {
-          const invalid = !order && showRecipientErrors && !value.trim();
-          return (
-            <label key={id} htmlFor={id}>
-              {label}
-              <input
-                id={id}
-                type={type}
-                autoComplete={autoComplete}
-                required
-                disabled={Boolean(order) || busy}
-                value={savedValue ?? value}
-                onChange={(event) => setValue(event.target.value)}
-                aria-invalid={invalid}
-                aria-describedby={invalid ? `${id}-error` : undefined}
-                className="aria-invalid:border-red-600! scroll-mt-28"
-              />
-              {invalid && (
-                <span id={`${id}-error`} className="font-normal text-red-700">
-                  Vui lòng nhập {label.toLocaleLowerCase("vi-VN")}.
-                </span>
-              )}
-            </label>
-          );
-        })}
-      </div><PaymentMethods provider={provider} onChange={setProvider} disabled={busy} /></section>{isMobile ? (
+  return (
+    <div className="vn-checkout" style={{ rowGap: 0 }}>
+      <header className="col-start-1">
+        <BackLink href={`/trees/${encodeURIComponent(plotId)}`}>
+          Quay lại cây hoặc lô
+        </BackLink>
+        <Title
+          eyebrow="BƯỚC CUỐI CÙNG"
+          title="Đặt cây theo mùa vụ"
+          sub={
+            groupIds.length
+              ? "Hoàn tất để nhận nuôi những cây bạn đã chọn."
+              : `Hoàn tất để ${plotQuery.data.cropType} chính thức thuộc về mùa vườn của bạn.`
+          }
+        />
+      </header>
+      <section
+        className={
+          isMobile
+            ? "mb-[calc(11rem+env(safe-area-inset-bottom))]"
+            : "col-start-1 row-start-2"
+        }
+      >
+        {seasonDetails}
+        <h3>Thông tin người nhận</h3>
+        <div className="vn-form">
+          {recipientFields.map(
+            ({
+              id,
+              label,
+              value,
+              savedValue,
+              setValue,
+              type,
+              autoComplete,
+            }) => {
+              const invalid = !order && showCheckoutErrors && !value.trim();
+              return (
+                <label key={id} htmlFor={id}>
+                  {label}
+                  <input
+                    id={id}
+                    type={type}
+                    autoComplete={autoComplete}
+                    required
+                    disabled={Boolean(order) || busy}
+                    value={savedValue ?? value}
+                    onChange={(event) => setValue(event.target.value)}
+                    aria-invalid={invalid}
+                    aria-describedby={invalid ? `${id}-error` : undefined}
+                    style={
+                      invalid
+                        ? { borderColor: "#dc2626", backgroundColor: "#fffafa" }
+                        : undefined
+                    }
+                    className="scroll-mt-28"
+                  />
+                  {invalid && (
+                    <span
+                      id={`${id}-error`}
+                      className="font-normal"
+                      style={{ color: "#b91c1c" }}
+                    >
+                      Vui lòng nhập {label.toLocaleLowerCase("vi-VN")}.
+                    </span>
+                  )}
+                </label>
+              );
+            },
+          )}
+        </div>
+        <PaymentMethods
+          provider={provider}
+          onChange={setProvider}
+          disabled={busy}
+        />
+      </section>
+      {isMobile ? (
         <Sheet open={summaryOpen} onOpenChange={setSummaryOpen}>
           <div className="vn-order-summary fixed! inset-x-0 bottom-0 top-auto! z-40 rounded-t-2xl border-t px-4! pt-3! pb-[calc(0.75rem+env(safe-area-inset-bottom))]! shadow-[0_-8px_30px_#153f301a] [&_.vn-btn]:mt-2!">
             <SheetTrigger className="flex w-full items-center justify-between gap-2 py-1 text-left">
@@ -255,7 +735,8 @@ export function CheckoutScreen(){
               <span className="flex items-center gap-2">
                 <strong className="text-lg">{formatVnd(total)}</strong>
                 <span className="flex items-center gap-0.5 text-xs font-semibold">
-                  Mở rộng <ChevronUp aria-hidden="true" className="size-4" />
+                  Chọn gói / Tóm tắt{" "}
+                  <ChevronUp aria-hidden="true" className="size-4" />
                 </span>
               </span>
             </SheetTrigger>
@@ -270,41 +751,82 @@ export function CheckoutScreen(){
               return field ?? true;
             }}
           >
-            <SheetTitle className="px-6 pt-5 pr-12 font-semibold">Tóm tắt đơn hàng</SheetTitle>
-            <div className="vn-order-summary static!">{details}{totalRow}{actions}{messageForm}</div>
+            <SheetTitle className="px-6 pt-5 pr-12 font-semibold">
+              Tóm tắt đơn hàng
+            </SheetTitle>
+            <div className="vn-order-summary static!">
+              {planPicker}
+              {priceRows}
+              {totalRow}
+              {actions}
+              {messageForm}
+            </div>
           </SheetContent>
         </Sheet>
       ) : (
-        <aside className="vn-order-summary">{details}{totalRow}{actions}{messageForm}</aside>
+        <aside className="vn-order-summary col-start-2 row-start-2 mt-6">
+          {planPicker}
+          {priceRows}
+          {totalRow}
+          {actions}
+          {messageForm}
+        </aside>
       )}
-    </div>;
+    </div>
+  );
 }
-
 
 const paymentMethods = [
   { id: "vnpay", provider: "VNPAY", label: "VNPay" },
-  { id: "bank", provider: "MOBILE_BANKING", label: "Mobile Banking" },
+  // { id: "bank", provider: "MOBILE_BANKING", label: "Mobile Banking" },
   { id: "momo", provider: "MOMO", label: "MoMo" },
 ] as const;
 
-function PaymentMethods({ provider, onChange, disabled }: {
+function PaymentMethods({
+  provider,
+  onChange,
+  disabled,
+}: {
   provider: PaymentProvider;
   onChange: (provider: PaymentProvider) => void;
   disabled: boolean;
 }) {
   return (
-    <fieldset disabled={disabled} className="mt-6 space-y-2" aria-describedby="payment-availability">
+    <fieldset
+      disabled={disabled}
+      className="mt-6 space-y-2"
+      aria-describedby="payment-availability"
+    >
       <legend className="mb-2 font-bold">Phương thức thanh toán</legend>
       {paymentMethods.map(({ id, label, provider: value }) => (
-        <label key={id} className="flex cursor-pointer items-center gap-4 rounded-lg border bg-white p-4 has-[:checked]:border-[#286c4e] has-[:checked]:bg-[#edf5e7]">
-          <Image src={`/payments/${id}.svg`} alt="" width={64} height={40} className="shrink-0" />
+        <label
+          key={id}
+          className="flex cursor-pointer items-center gap-4 rounded-lg border bg-white p-4 has-[:checked]:border-[#286c4e] has-[:checked]:bg-[#edf5e7]"
+        >
+          <Image
+            src={`/payments/${id}.svg`}
+            alt=""
+            width={64}
+            height={40}
+            className="shrink-0"
+          />
           <span className="min-w-0 flex-1">
             <strong className="block">{label}</strong>
           </span>
-          <input type="radio" name="payment-method" value={value} checked={provider === value} onChange={() => onChange(value)} className="size-5 shrink-0 accent-[#286c4e]" />
+          <input
+            type="radio"
+            name="payment-method"
+            value={value}
+            checked={provider === value}
+            onChange={() => onChange(value)}
+            className="size-5 shrink-0 accent-[#286c4e]"
+          />
         </label>
       ))}
-      <p id="payment-availability" className="text-sm">Thanh toán mô phỏng. Quét QR hoặc tiếp tục trên thiết bị tại trang sandbox. Không cần thông tin thẻ, đăng nhập ngân hàng hay chuyển tiền.</p>
+      <p id="payment-availability" className="text-sm">
+        Thanh toán mô phỏng. Quét QR hoặc tiếp tục trên thiết bị tại trang
+        sandbox. Không cần thông tin thẻ, đăng nhập ngân hàng hay chuyển tiền.
+      </p>
     </fieldset>
   );
 }

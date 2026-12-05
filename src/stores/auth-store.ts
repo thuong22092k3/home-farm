@@ -105,7 +105,7 @@ export const useAuthStore = create<AuthState>()(
       },
     }),
     {
-      name: "auth-store",
+      name: "homefarm-customer-auth-store",
       partialize: (state) => ({
         isAuthenticated: state.isAuthenticated,
       }),

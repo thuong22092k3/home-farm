@@ -92,6 +92,11 @@ export function OrderDetail({ id }: { id: string }) {
             <div><dt>Ngày đặt</dt><dd>{formatDate(order.createdAt)}</dd></div>
             <div><dt>Tổng tiền</dt><dd className="font-semibold">{formatVnd(order.total)}</dd></div>
             <div><dt>Thanh toán</dt><dd>{paymentLabels[order.paymentStatus ?? ""] ?? "Chưa cập nhật"}</dd></div>
+            {order.adoptionKind && <div><dt>Phạm vi nhận nuôi</dt><dd>{order.adoptionKind === "TREE_GROUP" ? `${order.adoptedTreeIds?.length ?? 0} cây${(order.adoptionLotIds?.length ?? 0) > 1 ? ` ở ${order.adoptionLotIds?.length} lô` : " cùng lô"}` : order.adoptionKind === "LOT" ? `Cả lô${order.adoptedTreeIds?.length ? ` · ${order.adoptedTreeIds.length} cây` : ""}` : "Một cây"}</dd></div>}
+            {order.harvestActual && <div>
+              <dt>{order.harvestActual.finalized ? "Tổng thực thu đã chốt" : "Thực thu đến hiện tại"}</dt>
+              <dd>{order.harvestActual.fruitCount === undefined ? "" : `${order.harvestActual.fruitCount} trái · `}{order.harvestActual.yieldKg.toLocaleString("vi-VN")} kg · {order.harvestActual.batchCount} đợt</dd>
+            </div>}
             <div><dt>Dự kiến thu hoạch</dt><dd>{formatDate(order.harvestDate)}</dd></div>
             <div><dt>Hình thức nhận</dt><dd>{order.fulfillmentMethod === "HOME_DELIVERY" ? "Giao tận nhà" : order.fulfillmentMethod === "FARM_PICKUP" ? "Nhận tại vườn" : "Chưa cập nhật"}</dd></div>
             {order.recipientName && <div><dt>Người nhận</dt><dd>{order.recipientName}{order.recipientPhone ? " · " + order.recipientPhone : ""}</dd></div>}
@@ -103,7 +108,7 @@ export function OrderDetail({ id }: { id: string }) {
           {(canPay || hasJournal) && <footer className="flex flex-wrap gap-3 border-t border-[#d8e1d3] pt-4">
             {canPay && <Link className="vn-btn" href={"/checkout?orderId=" + encodeURIComponent(order.id)}>Tiếp tục thanh toán</Link>}
             {hasJournal && <Link className="rounded-lg border border-[#d8e1d3] px-3 py-2 text-sm font-bold text-[#28654c] hover:bg-[#edf3e8]"
-              href={"/journal?plotId=" + encodeURIComponent(order.plotId)}>Xem nhật ký sinh trưởng</Link>}
+              href={`/journal?${new URLSearchParams({ plotId: order.adoptionLotId ?? order.plotId, orderId: order.id })}`}>Xem nhật ký sinh trưởng</Link>}
             {canReceive && (
               <Dialog open={receiptOpen} onOpenChange={(open) => {
                 if (receipt.isPending) return;

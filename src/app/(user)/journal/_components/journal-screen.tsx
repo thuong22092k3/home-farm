@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useQueries } from "@tanstack/react-query";
 import { BookOpen, Droplets, ImageOff, Thermometer } from "lucide-react";
 import { useEffect, useState } from "react";
-import { getPlotTimelineAPI } from "@/data/api/diary/diary.api";
+import { getOrderTimelineAPI, getPlotTimelineAPI } from "@/data/api/diary/diary.api";
 import { diaryQueryKeys } from "@/data/api/diary/diary.hooks";
 import { useOrdersQuery } from "@/data/api/order/order.hooks";
 import { useAuthStore } from "@/stores/auth-store";
@@ -36,21 +36,26 @@ function JournalImage({ url }: { url: string }) {
   );
 }
 
-export function JournalScreen({ initialPlotId, diaryId }: { initialPlotId?: string; diaryId?: string }) {
+export function JournalScreen({ initialPlotId, initialOrderId, diaryId }: { initialPlotId?: string; initialOrderId?: string; diaryId?: string }) {
   const userId = useAuthStore((state) => state.user?.userId);
   const orders = useOrdersQuery(typeof userId === "string" ? userId : undefined);
-  const plotIds = [...new Set(orders.data?.data.filter((order) => activeStatuses.has(order.status) && order.plotId).map((order) => order.plotId))];
+  const targets = [...new Map(orders.data?.data.filter((order) => activeStatuses.has(order.status) && order.plotId).map((order) => {
+    const group = order.adoptionKind === "TREE_GROUP";
+    const target = { key: group ? order.id : order.plotId, plotId: order.adoptionLotId ?? order.plotId, orderId: group ? order.id : undefined, treeCount: group ? order.adoptedTreeIds?.length : undefined };
+    return [target.key, target] as const;
+  })).values()];
   const [selected, setSelected] = useState<string>();
-  const selectedId = selected ?? initialPlotId;
-  const plotId = selectedId && plotIds.includes(selectedId) ? selectedId : plotIds[0];
+  const selectedTarget = targets.find((target) => target.key === selected) ??
+    targets.find((target) => initialOrderId && target.orderId === initialOrderId) ??
+    targets.find((target) => target.plotId === initialPlotId) ?? targets[0];
   const timelines = useQueries({
-    queries: plotIds.map((id) => ({
-      queryKey: [...diaryQueryKeys.timeline(id), userId],
-      queryFn: () => getPlotTimelineAPI(id),
-      refetchInterval: id === plotId ? 10_000 : false as const,
+    queries: targets.map((target) => ({
+      queryKey: target.orderId ? ["order-timeline", target.orderId, userId] : [...diaryQueryKeys.timeline(target.plotId), userId],
+      queryFn: () => target.orderId ? getOrderTimelineAPI(target.orderId) : getPlotTimelineAPI(target.plotId),
+      refetchInterval: target.key === selectedTarget?.key ? 10_000 : false as const,
     })),
   });
-  const timeline = timelines[plotIds.indexOf(plotId)];
+  const timeline = timelines[targets.indexOf(selectedTarget)];
   const data = timeline?.data;
   const plotName = data?.plot.cropType;
   const entries = [...(data?.diaries ?? [])].sort((a, b) =>
@@ -69,12 +74,12 @@ export function JournalScreen({ initialPlotId, diaryId }: { initialPlotId?: stri
       {typeof userId !== "string" ? <p><Link href="/login" className="underline">Đăng nhập</Link> để xem nhật ký.</p> :
         orders.isPending ? <LoadingContent label="Đang tải lô đã nhận nuôi…" /> :
         orders.isError ? <p role="alert">Không tải được danh sách lô. <button type="button" className="underline" onClick={() => orders.refetch()}>Thử lại</button></p> :
-        !plotId ? <p className="rounded-lg bg-white p-5">Nhật ký sẽ xuất hiện sau khi nhà vườn xác nhận đơn nhận nuôi.</p> :
+        !selectedTarget ? <p className="rounded-lg bg-white p-5">Nhật ký sẽ xuất hiện sau khi nhà vườn xác nhận đơn nhận nuôi.</p> :
         <>
           <label className="my-5 flex flex-wrap items-center gap-3 text-sm font-bold">
             Lô đang theo dõi
-            <select value={plotId} onChange={(event) => setSelected(event.target.value)} className="rounded-lg border border-[#dbe3d5] bg-white py-2.5 ps-3 pe-10 font-normal">
-              {plotIds.map((id, index) => <option key={id} value={id}>{timelines[index]?.data?.plot.cropType ?? "Lô trồng"} · {id.slice(0, 8)}</option>)}
+            <select value={selectedTarget.key} onChange={(event) => setSelected(event.target.value)} className="rounded-lg border border-[#dbe3d5] bg-white py-2.5 ps-3 pe-10 font-normal">
+              {targets.map((target, index) => <option key={target.key} value={target.key}>{timelines[index]?.data?.plot.cropType ?? "Cây hoặc lô"} · {target.treeCount ? `${target.treeCount} cây · ` : ""}{target.key.slice(0, 8)}</option>)}
             </select>
           </label>
           {timeline?.isPending && <LoadingContent label="Đang tải nhật ký…" />}
@@ -99,6 +104,13 @@ export function JournalScreen({ initialPlotId, diaryId }: { initialPlotId?: stri
                     </div>
                     {stage && <p className="text-sm font-semibold text-[#28654c]">{stage}</p>}
                     {entry.description && <p className="whitespace-pre-wrap break-words leading-relaxed">{entry.description}</p>}
+                    {entry.fruitObservation && <section aria-label="Quan sát trái trong lô" className="space-y-2 rounded-md border border-[#ccdac5] bg-[#f3f7ed] p-4 text-sm">
+                      <p className="font-semibold">{entry.fruitObservation.observedFruitCount} trái quan sát được trên {entry.fruitObservation.sampledTreeCount}/{entry.fruitObservation.totalTreeCount} cây</p>
+                      {entry.fruitObservation.estimatedLotFruitCount !== undefined && <>
+                        <p className="font-semibold">Ước tính khoảng {entry.fruitObservation.estimatedLotFruitCount} trái {entry.fruitObservation.scope === "TREE_GROUP" ? "cho nhóm cây trong đơn" : "cho cả lô"}</p>
+                        <p className="text-[#536a5d]">Ước tính từ số cây được kiểm tra. Sản lượng có thể thay đổi đến ngày thu hoạch và số này không phải cam kết giao hàng.</p>
+                      </>}
+                    </section>}
                     {photos.map((url) => {
                 const attachment = new URL(url);
                 const file = attachment.pathname === "/api/journal-media" && attachment.searchParams.get("image")?.endsWith(".bin");

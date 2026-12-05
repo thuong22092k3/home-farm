@@ -1,13 +1,13 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import { Search, SlidersHorizontal } from "lucide-react";
-import { Title } from "@/components/user-navigation/shared-ui";
 import { apiClient } from "@/data/api/apiClient";
 import { useQuery } from "@tanstack/react-query";
 import { getFarmsAPI } from "@/data/api/farm/farm.api";
 import type { Farm } from "@/data/api/farm/farm.res";
-import { TreeGrid } from "@/components/user-navigation/tree-grid";
+import { FarmDirectory } from "./farm-directory";
 
 const addressFields = [
   { name: "province", label: "Tỉnh / thành phố" },
@@ -32,7 +32,6 @@ export function ExploreScreen() {
   const [showFilters, setShowFilters] = useState(false);
   const farmsQuery = useQuery({
     queryKey: ["explore-farm-options"],
-    enabled: showFilters,
     queryFn: async () => {
       const farms = new Map<string, Farm>();
       for (let page = 1; ; page++) {
@@ -58,8 +57,15 @@ export function ExploreScreen() {
   const filters = { cropCategory: category || undefined, growingRegion: region ? "MEKONG" : undefined, priceBelow, ...details };
 
   return <section className="vn-section">
-    <Title eyebrow="BẢN ĐỒ NÔNG TRẠI" title="Tìm một góc vườn dành cho bạn" />
-    <form role="search" className="vn-search" style={{ borderRadius: 12, overflow: "hidden" }}
+    <header className="relative mb-6 flex min-h-44 items-end overflow-hidden rounded-md bg-[#153f30] px-5 py-7 text-white sm:min-h-56 sm:px-9">
+      <Image src="/images/orchards/mekong-garden.webp" alt="" fill sizes="100vw" className="object-cover" priority />
+      <div className="absolute inset-0 bg-gradient-to-r from-[#102f23]/95 via-[#102f23]/65 to-transparent" />
+      <div className="relative">
+        <h1 className="text-3xl font-bold tracking-tight sm:text-5xl">Khám phá nhà vườn</h1>
+        <p className="mt-2 text-sm sm:text-base">Mở sơ đồ vườn để chọn cây hoặc lô bạn muốn nhận nuôi.</p>
+      </div>
+    </header>
+    <form role="search" className="vn-search" style={{ borderRadius: 6, overflow: "hidden" }}
       onSubmit={(event) => { event.preventDefault(); setSearch(input.trim()); }}>
       <Search aria-hidden="true" />
       <input type="search" aria-label="Tìm cây, nhà vườn hoặc vùng trồng" placeholder="Tìm cây, nhà vườn hoặc vùng trồng..." value={input}
@@ -147,6 +153,8 @@ export function ExploreScreen() {
         <button type="submit" className="self-end justify-self-start rounded-md bg-[#153f30] px-4 py-2 text-sm font-bold text-white">Áp dụng</button>
       </form>
     </div>
-    <TreeGrid key={JSON.stringify([search, filters])} repeat search={search} filters={filters} />
+    {farmsQuery.isPending ? <p role="status">Đang tải nhà vườn…</p> :
+      farmsQuery.isError ? <button type="button" className="underline" onClick={() => void farmsQuery.refetch()}>Tải lại nhà vườn</button> :
+      <FarmDirectory key={JSON.stringify([search, filters])} farms={farms} search={search} filters={filters} />}
   </section>;
 }

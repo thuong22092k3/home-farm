@@ -18,3 +18,6 @@ export const cancelOrderAPI = (id: string, reason: string): Promise<Order> =>
 
 export const getNewOrderCountAPI = () =>
   apiClient.get<{ count: number }>(ENDPOINTS.ORDERS.BASE + "/new-count");
+
+export const changeOrderPlanAPI = (id: string, planId: string): Promise<Order> =>
+  apiClient.patch(`${ENDPOINTS.ORDERS.BASE}/${encodeURIComponent(id)}/plan`, { planId });

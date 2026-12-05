@@ -12,6 +12,13 @@ export type Diary = ApiEntity & {
   occurredAt: string;
   growthStage?: string;
   confirmedFruitCount?: number;
+  fruitObservation?: {
+    scope?: "TREE_GROUP";
+    observedFruitCount: number;
+    sampledTreeCount: number;
+    totalTreeCount: number;
+    estimatedLotFruitCount?: number;
+  };
   fruitCountImageUrl?: string;
 };
 

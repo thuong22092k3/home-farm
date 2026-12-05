@@ -17,7 +17,7 @@ export const userDrawerItems = [
   { href: "/login", label: "Đăng nhập", group: "Bắt đầu", icon: User },
   { href: "/account", label: "Tài khoản của tôi", group: "Bắt đầu", icon: UserRound },
   { href: "/orders", label: "Đơn hàng", group: "Bắt đầu", icon: Truck },
-  { href: "/plans", label: "Chọn gói", group: "Nhận nuôi", icon: Gift },
+  { href: "/plans", label: "Gói đã chọn", group: "Nhận nuôi", icon: Gift },
   { href: "/livestream", label: "Livestream", group: "Nhận nuôi", icon: Video },
   {
     href: "/confirmation",

@@ -14,5 +14,11 @@ export type Order = ApiEntity & {
   paymentMethod?: string;
   paymentStatus?: string;
   handedOverAt?: string;
+  adoptionKind?: "LOT" | "TREE" | "TREE_GROUP";
+  adoptionLotId?: string;
+  adoptionLotIds?: string[];
+  adoptionBasePrice?: number;
+  adoptedTreeIds?: string[];
+  harvestActual?: { yieldKg: number; fruitCount?: number; batchCount: number; finalized: boolean };
   harvestDate: string;
 };

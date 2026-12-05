@@ -6,6 +6,7 @@ export type Plot = ApiEntity & {
   imageUrl?: string;
   imageUrls?: string[];
   farmId: string;
+  name?: string;
   cropType: string;
   season: string;
   price: number;
