@@ -4,6 +4,7 @@ export type Order = ApiEntity & {
   customerId: string;
   plotId: string;
   planId: string;
+  planName?: string;
   fulfillmentMethod: "HOME_DELIVERY" | "FARM_PICKUP";
   shippingAddress?: string;
   recipientName?: string;

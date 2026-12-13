@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { AppI18nProvider } from "@/components/i18n-provider";
 import { QueryProvider } from "@/components/theme-provider/query-provider";
 import { siteConfig } from "@/config/site";
+import { FormFeedback } from "@/components/form-feedback";
 import "./globals.css";
 
 const siteUrl = siteConfig.url;
@@ -84,6 +85,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         />
         <QueryProvider>
           <AppI18nProvider locale="vi">{children}</AppI18nProvider>
+          <FormFeedback />
         </QueryProvider>
         <Toaster richColors closeButton position="top-right" />
       </body>

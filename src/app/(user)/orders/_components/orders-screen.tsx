@@ -23,33 +23,46 @@ const filters = [
 
 export function OrdersScreen() {
   const id = useAuthStore((state) => state.user?.userId);
-  const orders = useOrdersQuery(typeof id === "string" ? id : undefined);
   const [filter, setFilter] = useState<(typeof filters)[number]["id"]>("all");
-  const visibleOrders = orders.data?.data?.filter((order) =>
-    filter === "all" || (filter === "handover" ? isHandedOver(order) : order.status === "COMPLETED"),
-  );
+  const [q, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const orders = useOrdersQuery(typeof id === "string" ? id : undefined, {
+    q: q.trim() || undefined, orderView: filter === "all" ? undefined : filter, page, size: 12,
+  });
+  const visibleOrders = orders.data?.data;
+
 
   return (
     <section className="vn-narrow">
       <Title eyebrow="THEO DÕI GIAO NHẬN" title="Đơn hàng của tôi" sub="Quản lý đơn OCOP và các đợt giao mùa vụ." />
+      <label className="my-3 block text-sm font-semibold">Mã đơn
+        <input type="search" value={q} placeholder="Tìm theo mã đơn"
+          onChange={(event) => { setQuery(event.target.value); setPage(1); }}
+          className="mt-1 block w-full rounded-lg border border-[#d8e1d3] bg-white px-3 py-2" />
+      </label>
       <div className="vn-tabs flex-wrap" role="group" aria-label="Lọc đơn hàng">
         {filters.map(({ id, label }) => (
           <button
             key={id}
             type="button"
             aria-pressed={filter === id}
-            onClick={() => setFilter(id)}
+            onClick={() => { setFilter(id); setPage(1); }}
             className="rounded-full border border-[#d8e1d3] bg-white px-4 py-2 text-xs font-bold transition-colors aria-pressed:bg-[#143f30] aria-pressed:text-white"
           >
-            {label}{id === "all" && orders.data?.data ? ` ${orders.data?.data.length}` : ""}
+            {label}
           </button>
         ))}
       </div>
       {typeof id !== "string" ? <p>Vui lòng đăng nhập để xem đơn hàng.</p> :
         orders.isPending ? <LoadingContent label="Đang tải đơn hàng…" /> :
         orders.isError ? <p role="alert">Không tải được đơn hàng.</p> :
-        !visibleOrders?.length ? <p>Bạn chưa có đơn hàng trong mục này.</p> :
+        !visibleOrders?.length ? <p>Không tìm thấy đơn hàng phù hợp.</p> :
         <div className="vn-orders">{visibleOrders.map((order) => <OrderCard key={order.id} order={order} />)}</div>}
+      {(page > 1 || orders.data?.hasNext) && <nav aria-label="Phân trang đơn hàng" className="my-4 flex items-center gap-3 text-sm">
+        <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)} className="vn-btn disabled:opacity-50">Trang trước</button>
+        <span>Trang {page}</span>
+        <button type="button" disabled={!orders.data?.hasNext} onClick={() => setPage(page + 1)} className="vn-btn disabled:opacity-50">Trang sau</button>
+      </nav>}
     </section>
   );
 }

@@ -1,4 +1,5 @@
 "use client";
+import { RequiredMark } from "@/components/form-feedback";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Image from "next/image";
@@ -34,6 +35,7 @@ import {
 } from "@/lib/helpers/customer-catalog.helper";
 import { changeOrderPlanAPI } from "@/data/api/order/order.api";
 import { useAuthStore } from "@/stores/auth-store";
+import styles from "./checkout-screen.module.css";
 
 export function CheckoutScreen() {
   const searchParams = useSearchParams();
@@ -666,7 +668,7 @@ export function CheckoutScreen() {
       }}
     >
       <label className="block">
-        Nội dung tin nhắn
+        <span>Nội dung tin nhắn<RequiredMark /></span>
         <textarea
           className="mt-1 w-full rounded-md border p-2"
           value={message}
@@ -686,8 +688,8 @@ export function CheckoutScreen() {
     </form>
   );
   return (
-    <div className="vn-checkout" style={{ rowGap: 0 }}>
-      <header className="col-start-1">
+    <div className={`vn-checkout ${styles.checkout}`}>
+      <header className={styles.heading}>
         <BackLink href={`/trees/${encodeURIComponent(plotId)}`}>
           Quay lại cây hoặc lô
         </BackLink>
@@ -701,16 +703,10 @@ export function CheckoutScreen() {
           }
         />
       </header>
-      <section
-        className={
-          isMobile
-            ? "mb-[calc(11rem+env(safe-area-inset-bottom))]"
-            : "col-start-1 row-start-2"
-        }
-      >
+      <section className={styles.details}>
         {seasonDetails}
         <h3>Thông tin người nhận</h3>
-        <div className="vn-form">
+        <div className={`vn-form ${styles.recipient}`}>
           {recipientFields.map(
             ({
               id,
@@ -724,7 +720,7 @@ export function CheckoutScreen() {
               const invalid = !order && showCheckoutErrors && !value.trim();
               return (
                 <label key={id} htmlFor={id}>
-                  {label}
+                  <span>{label}<RequiredMark /></span>
                   <input
                     id={id}
                     type={type}
@@ -764,10 +760,10 @@ export function CheckoutScreen() {
       </section>
       {isMobile ? (
         <Sheet open={summaryOpen} onOpenChange={setSummaryOpen}>
-          <div className="vn-order-summary fixed! inset-x-0 bottom-0 top-auto! z-40 rounded-t-2xl border-t px-4! pt-3! pb-[calc(0.75rem+env(safe-area-inset-bottom))]! shadow-[0_-8px_30px_#153f301a] [&_.vn-btn]:mt-2!">
-            <SheetTrigger className="flex w-full items-center justify-between gap-2 py-1 text-left">
+          <div className={`vn-order-summary ${styles.mobileBar}`}>
+            <SheetTrigger className={styles.summaryTrigger}>
               <span className="text-sm">Tổng trả trước</span>
-              <span className="flex items-center gap-2">
+              <span className={styles.summaryAmount}>
                 <strong className="text-lg">{totalLabel}</strong>
                 <span className="flex items-center gap-0.5 text-xs font-semibold">
                   Chọn gói / Tóm tắt{" "}
@@ -794,7 +790,7 @@ export function CheckoutScreen() {
             <SheetTitle className="px-6 pt-5 pr-12 font-semibold">
               Tóm tắt đơn hàng
             </SheetTitle>
-            <div className="vn-order-summary static!">
+            <div className={`vn-order-summary ${styles.sheetSummary}`}>
               {planPicker}
               {priceRows}
               {totalRow}
@@ -805,7 +801,7 @@ export function CheckoutScreen() {
           </SheetContent>
         </Sheet>
       ) : (
-        <aside className="vn-order-summary col-start-2 row-start-2 mt-6">
+        <aside className={`vn-order-summary ${styles.desktopSummary}`}>
           {planPicker}
           {priceRows}
           {totalRow}

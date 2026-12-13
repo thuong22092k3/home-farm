@@ -10,10 +10,10 @@ export const orderQueryKeys = {
   orders: (customerId?: string) => [QUERY_KEYS.ORDERS, { customerId }] as const,
 };
 
-export const useOrdersQuery = (customerId?: string) =>
+export const useOrdersQuery = (customerId?: string, filters?: { q?: string; orderView?: string; page: number; size: number }) =>
   useQuery({
-    queryKey: orderQueryKeys.orders(customerId),
-    queryFn: () => getOrdersAPI({ customerId }),
+    queryKey: [...orderQueryKeys.orders(customerId), ...(filters ? [filters] : [])],
+    queryFn: () => getOrdersAPI({ customerId, ...filters }),
     enabled: Boolean(customerId),
     refetchOnWindowFocus: "always",
     refetchInterval: (query) =>
