@@ -1,5 +1,6 @@
 "use client";
 
+import { RequiredMark } from "@/components/form-feedback";
 import { LoadingContent } from "@/components/loading-content";
 
 import { useRef, useState } from "react";
@@ -542,7 +543,7 @@ export function OrderDetail({ id }: { id: string }) {
                   }}
                 >
                   <label className="block text-sm font-bold">
-                    Mô tả vấn đề
+                    <span>Mô tả vấn đề<RequiredMark /></span>
                     <textarea
                       ref={claimInput}
                       rows={3}

@@ -21,7 +21,7 @@ export const userDrawerItems = [
   { href: "/livestream", label: "Livestream", group: "Nhận nuôi", icon: Video },
   {
     href: "/confirmation",
-    label: "Xác nhận hợp đồng",
+    label: "Hợp đồng mùa vụ",
     group: "Nhận nuôi",
     icon: PackageCheck,
   },

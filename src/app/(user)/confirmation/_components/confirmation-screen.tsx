@@ -15,7 +15,7 @@ import { ENDPOINTS } from "@/lib/constants/endpoints.constant";
 import { formatVnd } from "@/lib/helpers/customer-catalog.helper";
 import { useAuthStore } from "@/stores/auth-store";
 
-type Contract = { id: string; customerId: string; orderId: string; plotId: string; seasonStartedAt?: string; certificateName?: string; status: string };
+type Contract = { id: string; customerId: string; orderId: string; plotId: string; seasonStartedAt?: string; certificateName?: string; status: string; orderStatus?: string };
 const dates = new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeZone: "Asia/Ho_Chi_Minh" });
 
 function date(value?: string) {
@@ -37,7 +37,7 @@ function ContractPaper({ contract }: { contract: Contract }) {
   const plan = plans.data?.data.find((item) => item.id === data.planId);
   const fields = [
     ["Nhà vườn chăm sóc", farm?.name ?? "Chưa cập nhật"],
-    ["Gói mùa vụ", plan?.name ?? "Chưa cập nhật"],
+    ["Gói mùa vụ", data.planName ?? plan?.name ?? "Chưa cập nhật"],
     ["Giá trị đơn", formatVnd(data.total)],
     ["Ngày bắt đầu", date(contract.seasonStartedAt)],
     ["Dự kiến thu hoạch", date(data.harvestDate)],
@@ -76,7 +76,7 @@ export function SuccessScreen() {
       let hasNext: boolean;
       do {
         const response = await apiClient.get<BasePaginationResponse<Contract[]>>(ENDPOINTS.CONTRACTS.BASE, {
-          params: { customerId, page, size: 100 }, signal,
+          params: { page, size: 100 }, signal,
         });
         result.push(...response.data.filter((item) => item.customerId === customerId));
         hasNext = response.hasNext;
@@ -86,7 +86,9 @@ export function SuccessScreen() {
     },
   });
   const contracts = query.data ?? [];
-  const contract = contracts.find((item) => item.id === selected) ?? contracts[0];
+  const current = contracts.filter(isCurrentContract);
+  const history = contracts.filter((item) => !isCurrentContract(item));
+  const contract = contracts.find((item) => item.id === selected) ?? current[0];
 
   return (
     <section className="vn-success">
@@ -94,16 +96,55 @@ export function SuccessScreen() {
       {!customerId ? <p><Link href="/login" className="underline">Đăng nhập</Link> để xem hợp đồng.</p> :
         query.isPending ? <LoadingContent label="Đang tải hợp đồng…" /> :
         query.isError ? <p role="alert">Không tải được hợp đồng. <button type="button" className="underline" onClick={() => query.refetch()}>Thử lại</button></p> :
-        !contract ? <p className="mt-5">Chưa có hợp đồng. Hợp đồng xuất hiện sau khi nhà vườn khởi tạo vụ mùa.</p> :
         <>
-          {contracts.length > 1 && <label className="mt-5 flex items-center justify-center gap-3 text-sm print:hidden">
-            Chọn hợp đồng
-            <select value={contract.id} onChange={(event) => setSelected(event.target.value)} className="rounded-lg border border-[#d8e1d3] bg-white py-2.5 ps-3 pe-10">
-              {contracts.map((item) => <option key={item.id} value={item.id}>Đơn #{item.orderId.slice(0, 8).toUpperCase()}</option>)}
-            </select>
-          </label>}
-          <ContractPaper key={contract.id} contract={contract} />
+          <section className="mt-6 space-y-5 text-left print:hidden" aria-label="Danh sách hợp đồng">
+            <ContractList title="Hợp đồng hiện tại" items={current} selected={contract?.id}
+              empty="Hiện không có hợp đồng đang hiệu lực." onSelect={setSelected} />
+            <ContractList title="Lịch sử hợp đồng" items={history} selected={contract?.id}
+              empty="Bạn chưa có hợp đồng trong lịch sử." onSelect={setSelected} />
+            {contracts.length === 0 && <p className="text-sm">Hợp đồng xuất hiện sau khi nhà vườn khởi tạo vụ mùa. <Link href="/orders" className="underline">Xem đơn hàng</Link></p>}
+          </section>
+          {contract && <ContractPaper key={contract.id} contract={contract} />}
         </>}
+    </section>
+  );
+}
+
+const endedStatuses: Record<string, string> = {
+  COMPLETED: "Đã hoàn tất",
+  CANCELLED: "Đã hủy",
+  REFUNDED: "Đã hoàn tiền",
+  EXPIRED: "Đã hết hạn",
+};
+
+function isCurrentContract(contract: Contract) {
+  return contract.status === "ACTIVE" && !endedStatuses[contract.orderStatus ?? ""];
+}
+
+function ContractList({ title, items, selected, empty, onSelect }: {
+  title: string;
+  items: Contract[];
+  selected?: string;
+  empty: string;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <section className="rounded-lg border bg-white p-4">
+      <h2 className="text-lg font-semibold">{title}</h2>
+      {items.length ? (
+        <ul className="mt-2 divide-y">
+          {items.map((item) => (
+            <li key={item.id}>
+              <button type="button" aria-pressed={item.id === selected}
+                className="flex w-full flex-wrap justify-between gap-2 px-2 py-3 text-left text-sm hover:bg-[#f3f5ee] aria-pressed:bg-[#f3f5ee]"
+                onClick={() => onSelect(item.id)}>
+                <span><strong>Đơn #{item.orderId.slice(0, 8).toUpperCase()}</strong> · {date(item.seasonStartedAt)}</span>
+                <span>{endedStatuses[item.orderStatus ?? ""] ?? endedStatuses[item.status] ?? (isCurrentContract(item) ? "Đang hiệu lực" : "Đã kết thúc")}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="mt-2 text-sm">{empty}</p>}
     </section>
   );
 }
