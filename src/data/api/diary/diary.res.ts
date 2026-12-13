@@ -20,6 +20,7 @@ export type Diary = ApiEntity & {
     estimatedLotFruitCount?: number;
   };
   fruitCountImageUrl?: string;
+  annotatedImageUrl?: string;
 };
 
 export type IotReading = ApiEntity & {
