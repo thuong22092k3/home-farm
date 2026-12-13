@@ -272,14 +272,18 @@ export function JournalScreen({
                       (milestone) => milestone.stage === entry.growthStage,
                     )?.label;
                     const photos = [
-                      ...new Set(
-                        (entry.mediaUrls ?? []).filter(
+                      ...new Set([
+                        ...(entry.mediaUrls ?? []).filter(
                           (url) =>
                             typeof url === "string" &&
                             /^https?:\/\//i.test(url) &&
                             URL.canParse(url),
                         ),
-                      ),
+                        ...(typeof entry.annotatedImageUrl === "string" &&
+                        URL.canParse(entry.annotatedImageUrl)
+                          ? [entry.annotatedImageUrl]
+                          : []),
+                      ]),
                     ];
                     return (
                       <article
@@ -373,6 +377,12 @@ export function JournalScreen({
                           ) : (
                             <figure key={url}>
                               <JournalImage url={url} />
+                              {url === entry.annotatedImageUrl && (
+                                <figcaption className="mt-2 text-sm text-[#28654c]">
+                                  Ảnh YOLO đánh dấu các quả được nhận diện ·
+                                  Khung xanh là dự đoán của AI
+                                </figcaption>
+                              )}
                               {url === entry.fruitCountImageUrl &&
                                 typeof entry.confirmedFruitCount ===
                                   "number" && (
