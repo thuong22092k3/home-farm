@@ -24,6 +24,12 @@ export type Order = ApiEntity & {
   adoptionLotIds?: string[];
   adoptionBasePrice?: number;
   adoptedTreeIds?: string[];
+  farmName?: string;
+  farm?: { id: string; name: string; region?: string };
+  lots?: { id: string; name: string; cropType?: string; season?: string }[];
+  lotNames?: string[];
+  treeCount?: number;
+  adoptedTrees?: { id: string; name?: string; cropType?: string; lotId?: string; lotName?: string }[];
   harvestActual?: { yieldKg: number; fruitCount?: number; batchCount: number; finalized: boolean; imageUrls?: string[] };
   harvestDate: string;
 };
