@@ -40,7 +40,14 @@ function photo(url: string | undefined, fallback: string) {
   return url && (url.startsWith("/images/") || /^https?:\/\//i.test(url) && URL.canParse(url)) ? url : fallback;
 }
 
-function MapGrid({ items, isLots = false, render }: { items: Item[]; isLots?: boolean; render: (item: Item) => ReactNode }) {
+function MapGrid({ items, isLots = false, sortByName = false, render }: { items: Item[]; isLots?: boolean; sortByName?: boolean; render: (item: Item) => ReactNode }) {
+  if (sortByName) {
+    return <div className={`grid ${isLots ? "gap-5" : "gap-2"} ${isLots ? "lg:grid-cols-2" : "grid-cols-2 sm:grid-cols-4"}`}>
+      {[...items].sort((a, b) => a.name.localeCompare(b.name, "vi", { numeric: true, sensitivity: "base" })).map((item) =>
+        <div key={item.id} className="min-w-0">{render(item)}</div>,
+      )}
+    </div>;
+  }
   const rows = new Map<number, Item[]>();
   const unplaced: Item[] = [];
   for (const item of items) {
@@ -176,7 +183,7 @@ export function FarmAdoptionMap({ farmId, plotId }: { farmId: string; plotId?: s
         {active ? <Check className="size-4" aria-hidden="true" /> : <Grid2X2 className="size-4" aria-hidden="true" />}
         {active ? "Đang chọn cả lô" : lot.available ? "Chọn cả lô" : "Cả lô chưa thể chọn"}
       </button>
-      {trees.length > 0 && <div className="border-t border-[#dedfd4] pt-4"><MapGrid items={trees} render={treeCell} /></div>}
+      {trees.length > 0 && <div className="border-t border-[#dedfd4] pt-4"><MapGrid items={trees} sortByName render={treeCell} /></div>}
       </div>
     </article>;
   }
@@ -259,7 +266,7 @@ export function FarmAdoptionMap({ farmId, plotId }: { farmId: string; plotId?: s
         </div>}
         {visibleIndependent.length > 0 && <div className="space-y-3 rounded-md border border-[#dedfd4] bg-white p-4">
           <h3 className="font-semibold">Cây chưa xếp lô</h3>
-          <MapGrid items={visibleIndependent} render={treeCell} />
+          <MapGrid items={visibleIndependent} sortByName render={treeCell} />
         </div>}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#dedfd4] px-5 py-4 sm:px-8">

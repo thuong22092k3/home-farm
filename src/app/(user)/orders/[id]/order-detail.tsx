@@ -120,6 +120,7 @@ export function OrderDetail({ id }: { id: string }) {
 
   const cache = useQueryClient();
   const [receiptOpen, setReceiptOpen] = useState(false);
+  const [treePage, setTreePage] = useState(0);
   const [checked, setChecked] = useState(false);
   const [showConversation, setShowConversation] = useState(false);
   const conversationInput = useRef<HTMLTextAreaElement>(null);
@@ -312,6 +313,26 @@ export function OrderDetail({ id }: { id: string }) {
                 </div>
               )}
             </dl>
+            {(order.farmName || order.farm || order.lots?.length || order.adoptedTrees?.length) && (
+              <section aria-label="Vị trí vườn trong đơn hàng" className="my-5 rounded-lg bg-[#f2f7ed] p-4">
+                <h3 className="font-bold">Vị trí trong vườn</h3>
+                <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2 [&_dd]:mt-1 [&_dt]:font-semibold">
+                  <div><dt>Nhà vườn</dt><dd>{order.farm?.name ?? order.farmName ?? "Chưa có thông tin"}{order.farm?.region ? ` · ${order.farm.region}` : ""}</dd></div>
+                  <div><dt>Lô</dt><dd>{order.lots?.length ? order.lots.map((lot) => lot.name).join(", ") : "Không gắn lô riêng"}</dd></div>
+                </dl>
+                {!!order.adoptedTrees?.length && (() => {
+                  const perPage = 20;
+                  const pageCount = Math.ceil(order.adoptedTrees.length / perPage);
+                  return <div className="mt-4">
+                    <h4 className="text-sm font-semibold">Cây trong đơn ({order.adoptedTrees.length})</h4>
+                    <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+                      {order.adoptedTrees.slice(treePage * perPage, (treePage + 1) * perPage).map((tree) => <li key={tree.id} className="rounded-md border border-[#d8e1d3] bg-white px-3 py-2 text-sm">{tree.name ?? tree.cropType ?? tree.id}{tree.lotName ? <span className="text-[#536a5d]"> · Lô {tree.lotName}</span> : null}</li>)}
+                    </ul>
+                    {pageCount > 1 && <div className="mt-3 flex items-center gap-3 text-sm"><button type="button" className="rounded border px-3 py-1 disabled:opacity-50" disabled={treePage === 0} onClick={() => setTreePage((page) => Math.max(0, page - 1))}>Trang trước</button><span>{treePage + 1}/{pageCount}</span><button type="button" className="rounded border px-3 py-1 disabled:opacity-50" disabled={treePage + 1 >= pageCount} onClick={() => setTreePage((page) => Math.min(pageCount - 1, page + 1))}>Trang sau</button></div>}
+                  </div>;
+                })()}
+              </section>
+            )}
             {order.refundStatus && (
             <section className="my-4 rounded-md border border-[#d8e1d3] bg-[#f2f7ed] p-3 text-sm">
               <h3 className="font-bold">{order.refundStatus === "PENDING" ? "Đang xử lý hoàn tiền" : "Đã ghi nhận hoàn tiền"}</h3>
