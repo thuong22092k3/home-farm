@@ -21,6 +21,18 @@ export type Diary = ApiEntity & {
   };
   fruitCountImageUrl?: string;
   annotatedImageUrl?: string;
+  fruitAnalysisId?: string;
+  aiAnalysisStatus?: string;
+  fruitAnalysisHistory?: Array<{
+    id: string;
+    imageUrl: string;
+    status?: string;
+    startedAt?: string;
+    fruitCount?: number | null;
+    confirmedFruitCount?: number | null;
+    annotatedImageUrl?: string | null;
+    annotatedImageStatus?: string | null;
+  }>;
 };
 
 export type IotReading = ApiEntity & {

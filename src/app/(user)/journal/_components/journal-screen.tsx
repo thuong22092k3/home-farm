@@ -9,10 +9,14 @@ import {
   Droplets,
   Flower2,
   ImageOff,
+  RotateCcw,
   Sprout,
   Thermometer,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   getOrderTimelineAPI,
   getPlotTimelineAPI,
@@ -56,23 +60,51 @@ function displayDate(value: string) {
     : formatDate.format(date);
 }
 
-function JournalImage({ url }: { url: string }) {
+function JournalImage({ url, alt = "Ảnh hoạt động chăm sóc" }: { url: string; alt?: string }) {
   const [failed, setFailed] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [zoom, setZoom] = useState(1);
+  const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+  function startDrag(event: PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return;
+    drag.current = { x: event.clientX, y: event.clientY, left: event.currentTarget.scrollLeft, top: event.currentTarget.scrollTop };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+  function moveDrag(event: PointerEvent<HTMLDivElement>) {
+    if (!drag.current) return;
+    event.currentTarget.scrollLeft = drag.current.left - (event.clientX - drag.current.x);
+    event.currentTarget.scrollTop = drag.current.top - (event.clientY - drag.current.y);
+  }
   return failed ? (
     <p className="flex items-center gap-2 rounded-lg bg-[#edf2e7] p-3 text-sm text-[#536a5d]">
       <ImageOff className="size-4" aria-hidden="true" />
       Ảnh hiện không tải được.
     </p>
   ) : (
-    // eslint-disable-next-line @next/next/no-img-element -- Private S3 images may use a signed redirect.
-    <img
-      className="max-h-96 max-w-full rounded-md object-contain"
-      src={url}
-      alt="Ảnh hoạt động chăm sóc"
-      loading="lazy"
-      referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
-    />
+    <>
+      <button type="button" onClick={() => { setZoom(1); setOpen(true); }} aria-label="Mở ảnh và phóng to"
+        className="block max-w-full rounded-md focus-visible:outline-2 focus-visible:outline-[#28654c]">
+        {/* eslint-disable-next-line @next/next/no-img-element -- Private S3 images may use a signed redirect. */}
+        <img className="max-h-96 max-w-full rounded-md object-contain" src={url} alt={alt} loading="lazy"
+          referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+        <span className="mt-1 block text-left text-xs font-semibold text-[#28654c]">Bấm ảnh để xem phóng to</span>
+      </button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent showCloseButton className="!max-h-[94dvh] !max-w-[96vw] grid-rows-[auto_auto_minmax(0,1fr)] gap-3 overflow-hidden p-3 sm:!max-w-[96vw]">
+          <DialogTitle className="min-w-0 pr-10 text-sm">{alt}</DialogTitle>
+          <div className="flex items-center gap-2">
+            <button type="button" aria-label="Thu nhỏ ảnh" disabled={zoom <= 0.5} onClick={() => setZoom((value) => Math.max(0.5, value - 0.25))} className="rounded-md border p-2 disabled:opacity-40"><ZoomOut className="size-4" /></button>
+            <span className="min-w-14 text-center text-xs">{Math.round(zoom * 100)}%</span>
+            <button type="button" aria-label="Phóng to ảnh" disabled={zoom >= 3} onClick={() => setZoom((value) => Math.min(3, value + 0.25))} className="rounded-md border p-2 disabled:opacity-40"><ZoomIn className="size-4" /></button>
+            <button type="button" onClick={() => setZoom(1)} className="ml-1 inline-flex items-center gap-1 rounded-md border px-2 py-2 text-xs"><RotateCcw className="size-3" /> Đặt lại</button>
+          </div>
+          <div className="min-h-0 min-w-0 cursor-grab overflow-auto rounded-md bg-black/5 p-2 active:cursor-grabbing" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }} onLostPointerCapture={() => { drag.current = null; }}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- S3-hosted journal image. */}
+            <img src={url} alt={alt} draggable={false} referrerPolicy="no-referrer" className="mx-auto h-auto max-w-none origin-top select-none transition-[width]" style={{ width: `${zoom * 100}%` }} />
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
@@ -271,19 +303,42 @@ export function JournalScreen({
                     const stage = growthMilestones.find(
                       (milestone) => milestone.stage === entry.growthStage,
                     )?.label;
+                    const history = Array.isArray(entry.fruitAnalysisHistory)
+                      ? entry.fruitAnalysisHistory
+                      : [];
+                    const currentRunInHistory = history.some(
+                      (run) => run.id === entry.fruitAnalysisId,
+                    );
+                    const analysisRuns = [
+                      ...history,
+                      ...(entry.fruitCountImageUrl && !currentRunInHistory
+                        ? [{
+                            id: entry.fruitAnalysisId ?? "current",
+                            imageUrl: entry.fruitCountImageUrl,
+                            status: entry.aiAnalysisStatus,
+                            fruitCount: undefined,
+                            confirmedFruitCount: entry.confirmedFruitCount,
+                            annotatedImageUrl: entry.annotatedImageUrl,
+                          }]
+                        : []),
+                    ];
+                    const analyzedImageUrls = new Set(
+                      analysisRuns.flatMap((run) =>
+                        [run.imageUrl, run.annotatedImageUrl].filter(
+                          (url): url is string => typeof url === "string",
+                        ),
+                      ),
+                    );
                     const photos = [
-                      ...new Set([
-                        ...(entry.mediaUrls ?? []).filter(
+                      ...new Set(
+                        (entry.mediaUrls ?? []).filter(
                           (url) =>
                             typeof url === "string" &&
                             /^https?:\/\//i.test(url) &&
-                            URL.canParse(url),
+                            URL.canParse(url) &&
+                            !analyzedImageUrls.has(url),
                         ),
-                        ...(typeof entry.annotatedImageUrl === "string" &&
-                        URL.canParse(entry.annotatedImageUrl)
-                          ? [entry.annotatedImageUrl]
-                          : []),
-                      ]),
+                      ),
                     ];
                     return (
                       <article
@@ -357,6 +412,34 @@ export function JournalScreen({
                             )}
                           </section>
                         )}
+                        {analysisRuns.length > 0 && (
+                          <section className="space-y-3" aria-label="Ảnh phân tích quả theo từng lần">
+                            <h3 className="font-semibold">Ảnh gốc và ảnh bounding box</h3>
+                            {analysisRuns.map((run, index) => (
+                              <div key={run.id || `${run.imageUrl}-${index}`} className="rounded-md border border-[#dbe3d5] p-3">
+                                <p className="mb-2 text-sm font-semibold">Ảnh tải lên lần {index + 1}</p>
+                                <div className="grid gap-4 md:grid-cols-2">
+                                  <figure className="min-w-0">
+                                    <figcaption className="mb-2 text-sm text-[#536a5d]">Ảnh gốc</figcaption>
+                                    <JournalImage url={run.imageUrl} alt={`Ảnh gốc lần phân tích ${index + 1}`} />
+                                  </figure>
+                                  {run.annotatedImageUrl ? (
+                                    <figure className="min-w-0">
+                                      <figcaption className="mb-2 text-sm text-[#536a5d]">Ảnh bounding box tương ứng</figcaption>
+                                      <JournalImage url={run.annotatedImageUrl} alt={`Ảnh bounding box lần phân tích ${index + 1}`} />
+                                      <p className="mt-2 text-xs text-[#536a5d]">Khung xanh là các quả AI nhận diện trên ảnh gốc này.</p>
+                                    </figure>
+                                  ) : (
+                                    <div className="flex min-h-24 items-center rounded-md bg-[#f3f7ed] p-3 text-sm text-[#536a5d]">Lần phân tích này chưa có ảnh bounding box.</div>
+                                  )}
+                                </div>
+                                {typeof run.confirmedFruitCount === "number" && (
+                                  <p className="mt-2 text-sm text-[#28654c]">Nhà vườn đã xác nhận {run.confirmedFruitCount} quả trên ảnh này.</p>
+                                )}
+                              </div>
+                            ))}
+                          </section>
+                        )}
                         {photos.map((url) => {
                           const attachment = new URL(url);
                           const file =
@@ -376,7 +459,10 @@ export function JournalScreen({
                             </a>
                           ) : (
                             <figure key={url}>
-                              <JournalImage url={url} />
+                              <JournalImage
+                                url={url}
+                                alt={url === entry.annotatedImageUrl ? "Ảnh YOLO có khung đánh dấu quả" : "Ảnh nhật ký chăm sóc"}
+                              />
                               {url === entry.annotatedImageUrl && (
                                 <figcaption className="mt-2 text-sm text-[#28654c]">
                                   Ảnh YOLO đánh dấu các quả được nhận diện ·
