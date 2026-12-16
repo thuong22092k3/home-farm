@@ -4,6 +4,254 @@
   padding-inline: clamp(16px, 4vw, 48px);
 }
 
+.successPage {
+  position: relative;
+  display: grid;
+  min-height: calc(100svh - 9.5rem);
+  place-items: start center;
+  overflow: hidden;
+  padding: clamp(3rem, 8vh, 6.5rem) 1rem 4rem;
+  background:
+    radial-gradient(circle at 50% 8%, rgb(209 226 199 / 62%), transparent 27rem),
+    linear-gradient(180deg, #f5f6ed 0%, #faf8f0 100%);
+  color: #153f30;
+}
+
+.successGlow {
+  position: absolute;
+  top: -15rem;
+  left: 50%;
+  width: 34rem;
+  height: 34rem;
+  transform: translateX(-50%);
+  border: 1px solid rgb(42 108 78 / 12%);
+  border-radius: 999px;
+  box-shadow:
+    0 0 0 4rem rgb(255 255 255 / 18%),
+    0 0 0 8rem rgb(42 108 78 / 3%);
+  pointer-events: none;
+}
+
+.successReceipt {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 46rem);
+  text-align: center;
+  animation: success-rise 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.successMark {
+  display: grid;
+  width: 6rem;
+  height: 6rem;
+  margin: 0 auto 1.5rem;
+  place-items: center;
+  border: 1px solid rgb(42 108 78 / 18%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 72%);
+  box-shadow: 0 1.25rem 3rem rgb(21 63 48 / 12%);
+  animation: success-ring 700ms 120ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.successMark span {
+  display: grid;
+  width: 4rem;
+  height: 4rem;
+  place-items: center;
+  border-radius: inherit;
+  background: #174d39;
+  color: white;
+}
+
+.successMark svg {
+  width: 1.8rem;
+  height: 1.8rem;
+}
+
+.successEyebrow {
+  margin: 0 0 0.75rem;
+  color: #537160;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.successReceipt h1 {
+  max-width: 38rem;
+  margin: 0 auto;
+  color: #153f30;
+  font-size: clamp(2rem, 5vw, 3.35rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+.successLead {
+  max-width: 36rem;
+  margin: 1.25rem auto 0;
+  color: #536a5d;
+  font-size: clamp(0.95rem, 2vw, 1.05rem);
+  line-height: 1.75;
+  text-wrap: balance;
+}
+
+.successMeta {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: clamp(2rem, 6vw, 3rem) 0 0;
+  padding: 1.25rem 0;
+  border-block: 1px solid #d8e1d3;
+  text-align: left;
+}
+
+.successMeta div {
+  padding: 0 1.5rem;
+}
+
+.successMeta div + div {
+  border-left: 1px solid #d8e1d3;
+}
+
+.successMeta dt {
+  margin-bottom: 0.35rem;
+  color: #718176;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.successMeta dd {
+  overflow: hidden;
+  margin: 0;
+  color: #153f30;
+  font-size: 0.95rem;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.successMeta .paidStatus {
+  color: #23714f;
+}
+
+.successActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+.primarySuccessAction,
+.secondarySuccessAction {
+  display: inline-flex;
+  min-height: 3.25rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  border-radius: 0.8rem;
+  padding: 0.85rem 1.25rem;
+  font-size: 0.9rem;
+  font-weight: 800;
+  transition: transform 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.primarySuccessAction {
+  background: #153f30;
+  box-shadow: 0 0.75rem 1.5rem rgb(21 63 48 / 14%);
+  color: white;
+}
+
+.secondarySuccessAction {
+  border: 1px solid #cbd8c5;
+  background: rgb(255 255 255 / 58%);
+  color: #153f30;
+}
+
+.primarySuccessAction svg,
+.secondarySuccessAction svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.primarySuccessAction:hover,
+.secondarySuccessAction:hover {
+  transform: translateY(-2px);
+}
+
+.primarySuccessAction:hover {
+  background: #1d5840;
+  box-shadow: 0 1rem 2rem rgb(21 63 48 / 18%);
+}
+
+.secondarySuccessAction:hover {
+  background: white;
+}
+
+.successNote {
+  margin-top: 1.25rem;
+  color: #7a897f;
+  font-size: 0.75rem;
+}
+
+@keyframes success-rise {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes success-ring {
+  from { opacity: 0; transform: scale(0.72); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@media (max-width: 640px) {
+  .successPage {
+    min-height: calc(100svh - 5rem);
+    padding-top: 2.5rem;
+  }
+
+  .successMeta {
+    grid-template-columns: 1fr;
+    padding: 0;
+  }
+
+  .successMeta div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.9rem 0.25rem;
+  }
+
+  .successMeta div + div {
+    border-top: 1px solid #d8e1d3;
+    border-left: 0;
+  }
+
+  .successMeta dt {
+    margin: 0;
+  }
+
+  .successActions,
+  .primarySuccessAction,
+  .secondarySuccessAction {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .successReceipt,
+  .successMark {
+    animation: none;
+  }
+
+  .primarySuccessAction,
+  .secondarySuccessAction {
+    transition: none;
+  }
+}
+
 .heading,
 .details {
   min-width: 0;

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronUp, TriangleAlert } from "lucide-react";
+import { ArrowRight, Check, ChevronUp, Sprout, TriangleAlert } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -324,6 +324,62 @@ export function CheckoutScreen() {
       secondsLeft === 0)
   ) {
     const paid = order?.status === "PAID" || order?.paymentStatus === "PAID";
+    if (customerId && paid && order) {
+      const orderCode = order.id.slice(0, 8).toUpperCase();
+      const paymentMethod =
+        order.paymentMethod === "VNPAY"
+          ? "VNPay"
+          : order.paymentMethod === "MOMO"
+            ? "MoMo"
+            : "Thanh toán trực tuyến";
+      return (
+        <section className={styles.successPage} aria-labelledby="payment-success-title">
+          <div className={styles.successGlow} aria-hidden="true" />
+          <div className={styles.successReceipt}>
+            <div className={styles.successMark} aria-hidden="true">
+              <span><Check strokeWidth={3} /></span>
+            </div>
+
+            <p className={styles.successEyebrow}>Thanh toán hoàn tất</p>
+            <h1 id="payment-success-title">Đơn nhận nuôi đã được xác nhận</h1>
+            <p className={styles.successLead}>
+              Cảm ơn bạn đã đồng hành cùng Home Farm. Nhà vườn sẽ tiếp nhận đơn
+              và cập nhật hành trình chăm sóc cây trong Vườn của tôi.
+            </p>
+
+            <dl className={styles.successMeta}>
+              <div>
+                <dt>Mã đơn hàng</dt>
+                <dd>#{orderCode}</dd>
+              </div>
+              <div>
+                <dt>Phương thức</dt>
+                <dd>{paymentMethod}</dd>
+              </div>
+              <div>
+                <dt>Trạng thái</dt>
+                <dd className={styles.paidStatus}>Đã thanh toán</dd>
+              </div>
+            </dl>
+
+            <div className={styles.successActions}>
+              <Link className={styles.primarySuccessAction} href={`/orders/${encodeURIComponent(order.id)}`}>
+                Xem chi tiết đơn hàng
+                <ArrowRight aria-hidden="true" />
+              </Link>
+              <Link className={styles.secondarySuccessAction} href="/plans">
+                <Sprout aria-hidden="true" />
+                Về Vườn của tôi
+              </Link>
+            </div>
+
+            <p className={styles.successNote}>
+              Bạn có thể đóng trang này — giao dịch đã được ghi nhận an toàn.
+            </p>
+          </div>
+        </section>
+      );
+    }
     return (
       <section className="vn-narrow">
         <h1 className="text-xl font-bold">
