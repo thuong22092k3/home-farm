@@ -154,6 +154,22 @@ export function CheckoutScreen() {
   const pending = order?.status === "PENDING_PAYMENT";
 
   useEffect(() => {
+    const result = searchParams.get("vnpay");
+    if (!result) return;
+    if (result === "success") {
+      toast.success("VNPay đã xác nhận thanh toán thành công.");
+      void queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.ORDERS] });
+    } else if (result === "failed") {
+      toast.error("Giao dịch VNPay chưa thành công. Bạn có thể thử lại.");
+    } else {
+      toast.error("Không xác minh được kết quả trả về từ VNPay.");
+    }
+    const cleanUrl = new URL(window.location.href);
+    cleanUrl.searchParams.delete("vnpay");
+    window.history.replaceState(null, "", cleanUrl);
+  }, [queryClient, searchParams]);
+
+  useEffect(() => {
     if (!orderId || !customerId) return;
     const refreshOnRestore = (event: PageTransitionEvent) => {
       if (event.persisted) {
@@ -280,7 +296,13 @@ export function CheckoutScreen() {
         intent.provider === "MOMO" &&
         intent.mode === "MOMO_SANDBOX" &&
         sandbox.origin === "https://test-payment.momo.vn";
-      if (!isLocalSandbox && !isMomoSandbox) {
+      const isVnpaySandbox =
+        provider === "VNPAY" &&
+        intent.provider === "VNPAY" &&
+        intent.mode === "VNPAY_SANDBOX" &&
+        sandbox.origin === "https://sandbox.vnpaytest.vn" &&
+        sandbox.pathname === "/paymentv2/vpcpay.html";
+      if (!isLocalSandbox && !isMomoSandbox && !isVnpaySandbox) {
         toast.error("Phiên thanh toán không đúng địa chỉ sandbox.");
         return;
       }
